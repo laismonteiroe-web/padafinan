@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Controle Financeiro Empresarial</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#f5f6f8;
+      --card:#ffffff;
+      --text:#0f172a;
+      --muted:#6b7280;
+      --line:#e5e7eb;
+
+      /* Apple-ish */
+      --primary:#0a84ff;     /* iOS blue */
+      --primary-2:#0066cc;
+      --danger:#ff3b30;      /* iOS red */
+      --success:#34c759;     /* iOS green */
+      --warning:#ff9f0a;     /* iOS orange */
+      --shadow: 0 18px 40px rgba(15,23,42,.10);
+      --radius: 16px;
+      --radius-sm: 14px;
+
+      /* Paleta fixa dos gráficos */
+      --rev-real: #166534;
+      --rev-pend: #86efac;
+      --exp-real: #c2410c;
+      --exp-pend: #fdba74;
+
+      --saldo-real: #2563eb;
+      --saldo-all: #93c5fd;
+
+      --pending-row-bg: #f3f4f6;
+      --pending-row-text: rgba(15, 23, 42, .55);
+      --pending-row-border: #e5e7eb;
+
+      --row-entry-bg: #ecfdf5;
+      --row-entry-border: #bbf7d0;
+      --row-exit-bg: #fff7ed;
+      --row-exit-border: #fed7aa;
+
+      /* ===== KPI tint (cards Anual/Mensal) ===== */
+      --tint-green: rgba(52,199,89,.12);   /* receita */
+      --tint-amber: rgba(255,159,10,.14);  /* despesa */
+      --tint-blue:  rgba(10,132,255,.12);  /* saldo */
+    }
+
+    /* Fonte: sistema Apple / system-ui */
+    *{
+      box-sizing:border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+        system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    body{ margin:0; background: var(--bg); color: var(--text); }
+
+    .wrap{ max-width: 1160px; margin: 28px auto 60px; padding: 0 18px; }
+    h1{ margin:0 0 6px; font-size: 34px; letter-spacing: -0.03em; font-weight: 750; }
+    .subtitle{ margin:0 0 18px; color: var(--muted); font-size: 15px; font-weight: 450; }
+
+    .tabs{
+      display:flex; gap:10px;
+      background: rgba(255,255,255,.65);
+      border: 1px solid rgba(0,0,0,.05);
+      box-shadow: 0 10px 24px rgba(15,23,42,.06);
+      backdrop-filter: blur(10px);
+      border-radius: 999px;
+      padding: 6px; overflow:auto; -webkit-overflow-scrolling: touch; margin-bottom: 18px;
+    }
+    .tab{
+      border:none; background: transparent; padding: 10px 16px; border-radius: 999px;
+      color:#111827; cursor:pointer; font-weight: 650; white-space: nowrap; transition: .15s ease;
+      letter-spacing: -0.01em;
+    }
+    .tab.active{
+      background: var(--card);
+      box-shadow: 0 10px 22px rgba(15,23,42,.10);
+      border: 1px solid rgba(0,0,0,.05);
+    }
+
+    .panel{
+      display:none; background: var(--card);
+      border: 1px solid rgba(0,0,0,.06);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .panel.active{ display:block; }
+
+    .panelHead{ display:flex; align-items:flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+    .panelTitle{ margin:0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .panelDesc{ margin:2px 0 0; color: var(--muted); font-size: 14px; font-weight: 450; }
+
+    .btn{
+      border:none; border-radius: 12px; padding: 10px 14px; cursor:pointer;
+      font-weight: 650; display:inline-flex; align-items:center; gap:10px; transition:.15s ease; user-select:none;
+      letter-spacing: -0.01em;
+    }
+    .btn.primary{ background: var(--primary); color:#fff; }
+    .btn.primary:hover{ background: var(--primary-2); }
+    .btn.ghost{ background: #f3f4f6; color:#111827; border:1px solid #e5e7eb; }
+    .btn.ghost:hover{ background:#eef2ff; border-color:#dbeafe; }
+    .btn.danger{ background:#ffe4e4; color:#7a1111; border:1px solid #ffd0d0; }
+    .btn.warn{ background:#fff0d6; color:#8a4b00; border:1px solid #ffe2b4; }
+
+    .btn.small{ padding: 8px 10px; border-radius: 10px; font-weight: 650; }
+    .btn.icon{ width: 36px; height: 36px; padding:0; justify-content:center; }
+
+    .toolbar{
+      display:flex; flex-wrap: wrap; align-items:center; justify-content: space-between;
+      gap: 12px; padding: 12px; border: 1px solid rgba(0,0,0,.06);
+      border-radius: var(--radius-sm); background: #fafafa; margin: 10px 0 14px;
+    }
+    .filters{ display:flex; gap: 10px; flex-wrap: wrap; align-items:center; }
+
+    label{ font-size: 12px; color: var(--muted); display:block; margin-bottom: 6px; font-weight: 600; letter-spacing:-0.01em; }
+    .field{ display:flex; flex-direction: column; min-width: 160px; }
+
+    input, select, textarea{
+      width: 100%;
+      border: 1px solid rgba(0,0,0,.10);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline:none;
+      background: #fff; color: var(--text);
+      font-size: 14px;
+      font-weight: 450;
+    }
+    textarea{ min-height: 90px; resize: vertical; }
+
+    input:focus, select:focus, textarea:focus{
+      border-color: rgba(10,132,255,.55);
+      box-shadow: 0 0 0 4px rgba(10,132,255,.15);
+    }
+    input[readonly], select[disabled]{
+      background:#f9fafb;
+      color:#6b7280;
+    }
+
+    .tableWrap{ border: 1px solid rgba(0,0,0,.06); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
+    table{ width: 100%; border-collapse: collapse; font-size: 14px; }
+    thead th{
+      background: #fafafa; text-align: left; padding: 12px 12px;
+      border-bottom: 1px solid rgba(0,0,0,.06); color:#111827; font-size: 12px; letter-spacing: -0.01em;
+      font-weight: 650;
+    }
+    tbody td{ padding: 12px 12px; border-bottom: 1px solid rgba(0,0,0,.06); vertical-align: middle; }
+    tbody tr:hover{ background: #fbfdff; }
+
+    /* ===== Pendentes: mais opacas + pulso cinza até realizar ===== */
+    @keyframes pendingPulse{
+      0%   { background: rgba(243,244,246,.90); }
+      50%  { background: rgba(229,231,235,.95); }
+      100% { background: rgba(243,244,246,.90); }
+    }
+    tbody tr.is-pending{
+      background: var(--pending-row-bg);
+      animation: pendingPulse 1.6s ease-in-out infinite;
+    }
+    tbody tr.is-pending td{
+      color: var(--pending-row-text);
+      border-bottom-color: var(--pending-row-border);
+      opacity: .78;
+    }
+    tbody tr.is-pending:hover{ background: rgba(238,242,247,.95); }
+
+    tbody tr.is-entry{ background: var(--row-entry-bg); }
+    tbody tr.is-entry td{ border-bottom-color: var(--row-entry-border); }
+    tbody tr.is-exit{ background: var(--row-exit-bg); }
+    tbody tr.is-exit td{ border-bottom-color: var(--row-exit-border); }
+
+    .pill{
+      display:inline-flex; align-items:center; justify-content:center;
+      padding: 5px 10px; border-radius: 999px; font-weight: 650; font-size: 12px; line-height: 1;
+      border: 1px solid transparent;
+    }
+    .pill.entry{ background:#e7f7ee; color:#116a3a; border-color:#c7f0d9; }
+    .pill.exit{ background:#ffecec; color:#9b1c1c; border-color:#ffd0d0; }
+
+    .money.pos{ color: var(--success); font-weight: 750; }
+    .money.neg{ color: var(--warning); font-weight: 750; } /* saída em laranja */
+    .money.neu{ color: #2563eb; font-weight: 750; }
+
+    .grid3{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+    .card{
+      border: 1px solid rgba(0,0,0,.06);
+      border-radius: var(--radius-sm);
+      background: #fff; padding: 14px;
+      box-shadow: 0 10px 24px rgba(15,23,42,.06);
+      min-height: 98px; display:flex; flex-direction: column; justify-content: space-between;
+    }
+    .cardTop{ display:flex; align-items:center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .cardLabel{ font-weight: 650; font-size: 14px; color:#111827; letter-spacing:-0.02em; }
+
+    /* ===== KPI cards Anual/Mensal (tint + ícone clean) ===== */
+    .card.kpi{ position: relative; overflow: hidden; }
+    .card.kpi.kpi-rev{ background: linear-gradient(180deg, var(--tint-green), #fff 75%); }
+    .card.kpi.kpi-exp{ background: linear-gradient(180deg, var(--tint-amber), #fff 75%); }
+    .card.kpi.kpi-bal{ background: linear-gradient(180deg, var(--tint-blue),  #fff 75%); }
+
+    .cardIcon{
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      border: 1px solid rgba(0,0,0,.06);
+      background: rgba(255,255,255,.70);
+      box-shadow: 0 10px 18px rgba(15,23,42,.06);
+      color: rgba(15,23,42,.85);
+      font-weight: 700;
+    }
+    .kpi-rev .cardIcon{ color: rgba(17,94,38,.92); }
+    .kpi-exp .cardIcon{ color: rgba(154,52,18,.92); }
+    .kpi-bal .cardIcon{ color: rgba(29,78,216,.92); }
+
+    .cardIcon svg{ width: 22px; height: 22px; display:block; }
+
+    .cardValue{ font-weight: 780; font-size: 18px; letter-spacing: -0.03em; }
+    .cardSub{ margin-top: 6px; font-size: 12px; color: var(--muted); display:flex; gap: 10px; flex-wrap: wrap; }
+    .chip{
+      display:inline-flex; gap: 6px; align-items:center; padding: 6px 10px;
+      border-radius: 999px; border: 1px solid rgba(0,0,0,.06); background:#fafafa; font-weight: 600;
+    }
+    .chip b{ color:#111827; font-weight: 650; }
+
+    .charts{ display:grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+    .chartCard{
+      border: 1px solid rgba(0,0,0,.06);
+      border-radius: var(--radius-sm);
+      background:#fff; padding: 14px;
+      box-shadow: 0 10px 24px rgba(15,23,42,.06);
+    }
+    .chartTitle{ margin:0 0 10px; font-weight: 650; font-size: 13px; color:#111827; letter-spacing:-0.02em; }
+    .twoCols{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+
+    /* Modal */
+    .modalOverlay{
+      position: fixed; inset:0; background: rgba(2,6,23,.55);
+      display:none; align-items: center; justify-content: center; padding: 18px; z-index: 50;
+    }
+    .modalOverlay.open{ display:flex; }
+    .modal{
+      width: min(920px, 100%);
+      background: #fff;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.15);
+      box-shadow: 0 25px 60px rgba(0,0,0,.25);
+      overflow: hidden;
+    }
+    .modalHeader{
+      padding: 16px 16px 12px; border-bottom: 1px solid rgba(0,0,0,.06);
+      display:flex; align-items:center; justify-content: space-between; gap: 10px;
+      background: rgba(250,250,250,.9);
+    }
+    .modalHeader h3{ margin:0; font-size: 16px; font-weight: 750; letter-spacing: -0.02em; }
+    .modalBody{ padding: 16px; }
+    .formGrid{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .formGrid .full{ grid-column: 1 / -1; }
+    .modalFooter{
+      padding: 14px 16px; border-top: 1px solid rgba(0,0,0,.06);
+      display:flex; justify-content: flex-end; gap: 10px; background: #fafafa;
+    }
+
+    .mutedNote{ color: var(--muted); font-size: 12px; margin: 6px 0 0; line-height: 1.35; font-weight: 450; }
+
+    .statusBox{ display:flex; align-items:center; gap: 10px; font-weight: 600; color:#111827; }
+    .statusBox input{ width: 18px; height: 18px; accent-color: var(--primary); cursor:pointer; }
+
+    .sectionTitle{
+      margin: 10px 0 10px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-size: 14px;
+      color:#0f172a;
+    }
+
+    /* Detalhe mensal: navegação hierárquica */
+    .subTool{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      align-items:flex-end;
+      justify-content:space-between;
+      margin: 8px 0 10px;
+      padding: 12px;
+      border:1px solid rgba(0,0,0,.06);
+      border-radius: var(--radius-sm);
+      background:#fafafa;
+    }
+    .subToolLeft{ display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+    .subToolRight{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+
+    .miniNav{
+      display:flex; gap:8px; align-items:center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border:1px solid rgba(0,0,0,.06);
+      background:#fff;
+      font-weight: 600;
+    }
+    .miniNav b{ font-weight: 750; }
+
+    .badge{
+      display:inline-flex; align-items:center; justify-content:center;
+      padding: 4px 8px; border-radius: 999px;
+      border:1px solid rgba(0,0,0,.06);
+      background:#fff;
+      font-size: 12px;
+      font-weight: 750;
+      color:#111827;
+      margin-left: 6px;
+    }
+
+    /* Form de transação mais “fácil de preencher”: hierarquia de fontes + campos grandes */
+    .txHero{
+      display:grid;
+      grid-template-columns: 1.25fr .75fr;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .txHero .heroField input{
+      font-size: 16px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      font-weight: 450;
+    }
+    .txHero .heroValue input{
+      font-size: 20px;
+      font-weight: 700;
+      padding: 12px 14px;
+      border-radius: 14px;
+      letter-spacing: -0.02em;
+    }
+    .txHero small{
+      display:block; margin-top:6px; color: var(--muted); font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    @media (max-width: 900px){
+      .grid3{ grid-template-columns: 1fr; }
+      .twoCols{ grid-template-columns: 1fr; }
+      .formGrid{ grid-template-columns: 1fr; }
+      .field{ min-width: 140px; }
+      .txHero{ grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <h1>Controle Financeiro Empresarial</h1>
+    <p class="subtitle">Gerencie receitas, despesas e acompanhe o fluxo de caixa da sua empresa</p>
+
+    <div class="tabs" role="tablist" aria-label="Abas do controle financeiro">
+      <button class="tab active" data-tab="transacoes">Transações</button>
+      <button class="tab" data-tab="anual">Visão Anual</button>
+      <button class="tab" data-tab="mensal">Visão Mensal</button>
+      <button class="tab" data-tab="db">Banco de Dados</button>
+    </div>
+
+    <!-- TRANSAÇÕES -->
+    <section id="panel-transacoes" class="panel active">
+      <div class="panelHead">
+        <div>
+          <p class="panelTitle">Transações Financeiras</p>
+          <p class="panelDesc">Selecione <b>Destino</b> + <b>Fluxo</b> e o sistema completa automaticamente <b>Categoria/Subcategoria/Tipo</b> a partir do Banco</p>
+        </div>
+        <button class="btn primary" id="btnNovaTransacao">
+          <span style="font-size:18px;line-height:1;">＋</span> Nova Transação
+        </button>
+      </div>
+
+      <div class="toolbar">
+        <div class="filters">
+          <div class="field">
+            <label for="filtroAno">Ano</label>
+            <select id="filtroAno"></select>
+          </div>
+          <div class="field">
+            <label for="filtroMes">Mês</label>
+            <select id="filtroMes"></select>
+          </div>
+          <div class="field">
+            <label for="filtroFluxo">Fluxo</label>
+            <select id="filtroFluxo"></select>
+          </div>
+          <div class="field" style="min-width:260px;">
+            <label for="filtroBusca">Busca</label>
+            <input id="filtroBusca" placeholder="Destino, categoria, subcategoria, fluxo..." />
+          </div>
+          <div class="field">
+            <label for="filtroTipo">Tipo</label>
+            <select id="filtroTipo">
+              <option value="todos">Todos</option>
+              <option value="entrada">Entrada</option>
+              <option value="saida">Saída</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filtroStatus">Status</label>
+            <select id="filtroStatus">
+              <option value="todos">Todos</option>
+              <option value="realizada">Realizada</option>
+              <option value="pendente">Pendente</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filtroOrdenar">Ordenar</label>
+            <select id="filtroOrdenar">
+              <option value="data_desc">Data (mais recente)</option>
+              <option value="data_asc">Data (mais antiga)</option>
+              <option value="valor_desc">Valor (maior)</option>
+              <option value="valor_asc">Valor (menor)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn ghost" id="btnLimparFiltros">Limpar filtros</button>
+        </div>
+      </div>
+
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:110px;">Data</th>
+              <th style="width:150px;">Fluxo</th>
+              <th>Destino</th>
+              <th style="width:220px;">Categoria</th>
+              <th style="width:220px;">Subcategoria</th>
+              <th style="width:110px;">Tipo</th>
+              <th style="width:140px;">Realizada?</th>
+              <th style="width:120px;">Valor</th>
+              <th style="width:110px;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyTransacoes"></tbody>
+        </table>
+      </div>
+
+      <p class="mutedNote">
+        O preenchimento automático usa o vínculo: <b>Destino → Subcategoria → Categoria + Tipo</b>.
+      </p>
+    </section>
+
+    <!-- VISÃO ANUAL -->
+    <section id="panel-anual" class="panel">
+      <div class="panelHead">
+        <div>
+          <p class="panelTitle">Visão Anual</p>
+          <p class="panelDesc">Resumo do ano com separação entre Realizadas e Pendentes</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="filters">
+          <div class="field">
+            <label for="anoAnual">Selecione o Ano</label>
+            <select id="anoAnual"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid3">
+        <!-- RECEITAS -->
+        <div class="card kpi kpi-rev">
+          <div class="cardTop">
+            <div class="cardLabel">Receitas <span id="labelAnoReceitas"></span></div>
+            <div class="cardIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M7 17V9m0 0 3 3M7 9l-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 7h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+              </svg>
+            </div>
+          </div>
+          <div class="cardValue money pos" id="anualReceitasReal">R$ 0,00</div>
+          <div class="cardSub">
+            <span class="chip">Realizadas: <b id="anualReceitasRealChip">R$ 0,00</b></span>
+            <span class="chip">Pendentes: <b id="anualReceitasPendChip">R$ 0,00</b></span>
+          </div>
+        </div>
+
+        <!-- DESPESAS -->
+        <div class="card kpi kpi-exp">
+          <div class="cardTop">
+            <div class="cardLabel">Despesas <span id="labelAnoDespesas"></span></div>
+            <div class="cardIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M7 7v8m0 0 3-3M7 15l-3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 7h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+              </svg>
+            </div>
+          </div>
+          <div class="cardValue money neg" id="anualDespesasReal">R$ 0,00</div>
+          <div class="cardSub">
+            <span class="chip">Realizadas: <b id="anualDespesasRealChip">R$ 0,00</b></span>
+            <span class="chip">Pendentes: <b id="anualDespesasPendChip">R$ 0,00</b></span>
+          </div>
+        </div>
+
+        <!-- SALDO -->
+        <div class="card kpi kpi-bal">
+          <div class="cardTop">
+            <div class="cardLabel">Saldo <span id="labelAnoSaldo"></span></div>
+            <div class="cardIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M8 10c0-1.1 2-2 4-2s4 .9 4 2-2 2-4 2-4-.9-4-2Z" stroke="currentColor" stroke-width="1.8" opacity=".95"/>
+                <path d="M8 10v4c0 1.1 2 2 4 2s4-.9 4-2v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>
+                <path d="M6 18h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>
+              </svg>
+            </div>
+          </div>
+          <div class="cardValue money neu" id="anualSaldoReal">R$ 0,00</div>
+          <div class="cardSub">
+            <span class="chip">Saldo Realizado: <b id="anualSaldoRealChip">R$ 0,00</b></span>
+            <span class="chip">Saldo (Real+Pend): <b id="anualSaldoAllChip">R$ 0,00</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="charts">
+        <div class="chartCard">
+          <p class="chartTitle">Evolução Mensal - <span id="titleAnoEvolucao"></span> (Realizadas x Pendentes)</p>
+          <canvas id="chartEvolucaoMensal" height="110"></canvas>
+        </div>
+
+        <div class="chartCard">
+          <p class="chartTitle">Saldo Mensal - <span id="titleAnoSaldoMensal"></span> (Acumulado)</p>
+          <canvas id="chartSaldoMensal" height="110"></canvas>
+        </div>
+
+        <div class="twoCols">
+          <div class="chartCard">
+            <p class="chartTitle">Receitas por Categoria - <span id="titleAnoReceitasCat"></span> (Realizadas x Pendentes)</p>
+            <canvas id="chartReceitasCategoria" height="130"></canvas>
+          </div>
+          <div class="chartCard">
+            <p class="chartTitle">Despesas por Categoria - <span id="titleAnoDespesasCat"></span> (Realizadas x Pendentes)</p>
+            <canvas id="chartDespesasCategoria" height="130"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISÃO MENSAL -->
+    <section id="panel-mensal" class="panel">
+      <div class="panelHead">
+        <div>
+          <p class="panelTitle">Visão Mensal</p>
+          <p class="panelDesc">Resumo do mês com Realizadas x Pendentes + detalhamento navegável (Categoria → Subcategoria → Destino)</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="filters">
+          <div class="field">
+            <label for="mesMensal">Mês</label>
+            <select id="mesMensal"></select>
+          </div>
+          <div class="field">
+            <label for="anoMensal">Ano</label>
+            <select id="anoMensal"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid3">
+        <!-- RECEITAS (Mês) -->
+        <div class="card kpi kpi-rev">
+          <div class="cardTop">
+            <div class="cardLabel">Receitas</div>
+            <div class="cardIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M7 17V9m0 0 3 3M7 9l-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 7h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+              </svg>
+            </div>
+          </div>
+          <div class="cardValue money pos" id="mensalReceitasReal">R$ 0,00</div>
+          <div class="cardSub">
+            <span class="chip">Realizadas: <b id="mensalReceitasRealChip">R$ 0,00</b></span>
+            <span class="chip">Pendentes: <b id="mensalReceitasPendChip">R$ 0,00</b></span>
+          </div>
+        </div>
+
+        <!-- DESPESAS (Mês) -->
+        <div class="card kpi kpi-exp">
+          <div class="cardTop">
+            <div class="cardLabel">Despesas</div>
+            <div class="cardIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M7 7v8m0 0 3-3M7 15l-3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 7h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+              </svg>
+            </div>
+          </div>
+          <div class="cardValue money neg" id="mensalDespesasReal">R$ 0,00</div>
+          <div class="cardSub">
+            <span class="chip">Realizadas: <b id="mensalDespesasRealChip">R$ 0,00</b></span>
+            <span class="chip">Pendentes: <b id="mensalDespesasPendChip">R$ 0,00</b></span>
+          </div>
+        </div>
+
+        <!-- SALDO (Mês) -->
+        <div class="card kpi kpi-bal">
+          <div class="cardTop">
+            <div class="cardLabel">Saldo</div>
+            <div class="cardIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M8 10c0-1.1 2-2 4-2s4 .9 4 2-2 2-4 2-4-.9-4-2Z" stroke="currentColor" stroke-width="1.8" opacity=".95"/>
+                <path d="M8 10v4c0 1.1 2 2 4 2s4-.9 4-2v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>
+                <path d="M6 18h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>
+              </svg>
+            </div>
+          </div>
+          <div class="cardValue money neu" id="mensalSaldoReal">R$ 0,00</div>
+          <div class="cardSub">
+            <span class="chip">Saldo Realizado: <b id="mensalSaldoRealChip">R$ 0,00</b></span>
+            <span class="chip">Saldo (Real+Pend): <b id="mensalSaldoAllChip">R$ 0,00</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="twoCols">
+        <div class="chartCard">
+          <p class="chartTitle">Receitas por Categoria (Realizadas x Pendentes)</p>
+          <canvas id="chartMensalReceitasCat" height="150"></canvas>
+        </div>
+        <div class="chartCard">
+          <p class="chartTitle">Despesas por Categoria (Realizadas x Pendentes)</p>
+          <canvas id="chartMensalDespesasCat" height="150"></canvas>
+        </div>
+      </div>
+
+      <div class="chartCard" style="margin-top:12px;">
+        <p class="chartTitle">Fluxo Diário (Realizadas + Pendentes)</p>
+        <canvas id="chartFluxoDiario" height="120"></canvas>
+      </div>
+
+      <!-- DETALHAMENTO (NAVEGÁVEL) -->
+      <div class="chartCard" style="margin-top:12px;">
+        <p class="chartTitle">
+          Detalhamento (Navegável) — <span id="detalheTitulo"></span>
+          <span class="badge" id="detalheCount">0</span>
+        </p>
+
+        <div class="subTool">
+          <div class="subToolLeft">
+            <div class="field" style="min-width:220px;">
+              <label for="detTipoAgrup">Ver</label>
+              <select id="detTipoAgrup">
+                <option value="hier">Hierarquia (Categoria → Subcategoria → Destino)</option>
+                <option value="dest">Por Destino (Destino → Categoria → Subcategoria)</option>
+              </select>
+            </div>
+
+            <div class="field" style="min-width:220px;">
+              <label for="detFiltroTipo">Tipo</label>
+              <select id="detFiltroTipo">
+                <option value="todos">Todos</option>
+                <option value="entrada">Entrada</option>
+                <option value="saida">Saída</option>
+              </select>
+            </div>
+
+            <div class="field" style="min-width:220px;">
+              <label for="detFiltroStatus">Status</label>
+              <select id="detFiltroStatus">
+                <option value="todos">Todos</option>
+                <option value="realizada">Realizada</option>
+                <option value="pendente">Pendente</option>
+              </select>
+            </div>
+
+            <div class="field" style="min-width:260px;">
+              <label for="detBusca">Busca</label>
+              <input id="detBusca" placeholder="filtrar por texto..." />
+            </div>
+          </div>
+
+          <div class="subToolRight">
+            <div class="miniNav">
+              <button class="btn ghost small" id="detPrev" title="Anterior">←</button>
+              <span>Nível: <b id="detNivel">1</b></span>
+              <button class="btn ghost small" id="detNext" title="Próximo">→</button>
+            </div>
+            <button class="btn ghost" id="detVoltar" title="Voltar um nível">Voltar</button>
+            <button class="btn ghost" id="detLimpar">Limpar</button>
+          </div>
+        </div>
+
+        <div class="tableWrap" style="margin-top:10px;">
+          <table>
+            <thead>
+              <tr>
+                <th id="detColA">Categoria</th>
+                <th id="detColB">Subcategoria</th>
+                <th style="width:110px;">Tipo</th>
+                <th style="width:140px;">Status</th>
+                <th style="width:140px;">Valor</th>
+                <th style="width:110px;">Abrir</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyDetalhe"></tbody>
+          </table>
+        </div>
+
+        <p class="mutedNote" id="detHint" style="margin-top:10px;">
+          Clique em <b>Abrir</b> para entrar no grupo. Use ← / → para alternar o nível.
+        </p>
+      </div>
+    </section>
+
+    <!-- BANCO DE DADOS -->
+    <section id="panel-db" class="panel">
+      <div class="panelHead">
+        <div>
+          <p class="panelTitle">Banco de Dados</p>
+          <p class="panelDesc">
+            Cadastros separados: <b>Categoria</b> → <b>Subcategoria</b> (vinculada) → <b>Destino</b> (vinculado e puxa Categoria automaticamente).
+          </p>
+        </div>
+      </div>
+
+      <!-- CATEGORIAS -->
+      <div class="sectionTitle">1) Categorias</div>
+      <div class="toolbar">
+        <div class="filters">
+          <div class="field" style="min-width:320px;">
+            <label for="catNome">Nome da Categoria</label>
+            <input id="catNome" placeholder="Ex: Vendas / Despesas Fixas / Fornecedores..." />
+          </div>
+        </div>
+        <div>
+          <button class="btn primary" id="btnSalvarCategoria">Salvar Categoria</button>
+        </div>
+      </div>
+
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              <th style="width:110px;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyCategorias"></tbody>
+        </table>
+      </div>
+
+      <!-- SUBCATEGORIAS -->
+      <div class="sectionTitle" style="margin-top:18px;">2) Subcategorias (vincule a uma Categoria)</div>
+      <div class="toolbar">
+        <div class="filters">
+          <div class="field" style="min-width:260px;">
+            <label for="subCatCategoriaId">Categoria</label>
+            <select id="subCatCategoriaId"></select>
+          </div>
+          <div class="field" style="min-width:320px;">
+            <label for="subCatNome">Nome da Subcategoria</label>
+            <input id="subCatNome" placeholder="Ex: Cartão / Pix / Aluguel / Energia..." />
+          </div>
+        </div>
+        <div>
+          <button class="btn primary" id="btnSalvarSubcategoria">Salvar Subcategoria</button>
+        </div>
+      </div>
+
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              <th>Subcategoria</th>
+              <th style="width:110px;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbodySubcategorias"></tbody>
+        </table>
+      </div>
+
+      <!-- DESTINOS -->
+      <div class="sectionTitle" style="margin-top:18px;">3) Destinos (vincule a uma Subcategoria; Categoria vem automática)</div>
+      <div class="toolbar">
+        <div class="filters">
+          <div class="field" style="min-width:260px;">
+            <label for="destSubcatId">Subcategoria</label>
+            <select id="destSubcatId"></select>
+          </div>
+          <div class="field" style="min-width:260px;">
+            <label for="destTipo">Tipo</label>
+            <select id="destTipo">
+              <option value="entrada">Entrada</option>
+              <option value="saida">Saída</option>
+            </select>
+          </div>
+          <div class="field" style="min-width:320px;">
+            <label for="destNome">Destino</label>
+            <input id="destNome" placeholder="Ex: Cartão Cafeteria / Fornecedor X / Pix..." />
+          </div>
+        </div>
+        <div>
+          <button class="btn primary" id="btnSalvarDestino">Salvar Destino</button>
+        </div>
+      </div>
+
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Destino</th>
+              <th style="width:240px;">Categoria</th>
+              <th>Subcategoria</th>
+              <th style="width:110px;">Tipo</th>
+              <th style="width:110px;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyDestinos"></tbody>
+        </table>
+      </div>
+
+      <!-- FLUXOS -->
+      <div class="sectionTitle" style="margin-top:18px;">4) Fluxos (onde a transação acontece)</div>
+      <div class="toolbar">
+        <div class="filters">
+          <div class="field" style="min-width:320px;">
+            <label for="fluxNome">Nome do Fluxo</label>
+            <input id="fluxNome" placeholder="Ex: Caixa / Banco / Pix / Cartão..." />
+          </div>
+        </div>
+        <div>
+          <button class="btn primary" id="btnSalvarFluxo">Salvar Fluxo</button>
+        </div>
+      </div>
+
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome do Fluxo</th>
+              <th style="width:110px;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyFluxos"></tbody>
+        </table>
+      </div>
+
+      <p class="mutedNote">
+        Tudo é salvo no navegador (LocalStorage). Se abrir em outro computador/navegador, não terá os mesmos dados.
+      </p>
+    </section>
+
+  </div>
+
+  <!-- MODAL TRANSAÇÃO -->
+  <div class="modalOverlay" id="modalTransacao">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Nova transação">
+      <div class="modalHeader">
+        <h3 id="tituloModalTransacao">Nova Transação</h3>
+        <button class="btn ghost icon" id="fecharModalTransacao" title="Fechar">✕</button>
+      </div>
+      <div class="modalBody">
+
+        <!-- Topo grande: Destino + Valor -->
+        <div class="txHero">
+          <div class="heroField">
+            <label for="tDestino">1) Destino</label>
+            <input id="tDestino" list="destinosList" placeholder="Ex: Cartão Cafeteria / Fornecedor X / Pix..." />
+            <datalist id="destinosList"></datalist>
+            <small id="destinoInfo">Ao escolher o destino, Categoria/Subcategoria/Tipo serão preenchidos automaticamente.</small>
+          </div>
+          <div class="heroValue">
+            <label for="tValor">2) Valor (R$)</label>
+            <input id="tValor" type="number" step="0.01" placeholder="0,00"/>
+            <small>Campo em destaque para facilitar</small>
+          </div>
+        </div>
+
+        <div class="formGrid">
+          <div class="field">
+            <label for="tFluxo">3) Fluxo</label>
+            <select id="tFluxo"></select>
+          </div>
+
+          <div class="field">
+            <label for="tData">4) Data</label>
+            <input id="tData" type="date"/>
+          </div>
+
+          <div class="field">
+            <label for="tStatus">5) Status</label>
+            <select id="tStatus">
+              <option value="realizada">Realizada</option>
+              <option value="pendente">Pendente</option>
+            </select>
+          </div>
+
+          <div class="field full" style="display:flex; gap:10px; align-items:flex-end; flex-direction:row;">
+            <button class="btn warn small" id="btnToggleManual">Editar manualmente</button>
+            <span class="mutedNote" id="manualHint" style="margin:0;">(caso queira forçar diferente do banco)</span>
+          </div>
+
+          <div class="field">
+            <label for="tTipo">Tipo</label>
+            <select id="tTipo" disabled>
+              <option value="entrada">Entrada</option>
+              <option value="saida">Saída</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="tCategoria">Categoria</label>
+            <input id="tCategoria" readonly />
+          </div>
+
+          <div class="field full">
+            <label for="tSubcategoria">Subcategoria</label>
+            <input id="tSubcategoria" readonly />
+            <p class="mutedNote" id="previewAuto">
+              <b>Prévia:</b> <span id="previewText">—</span>
+            </p>
+          </div>
+
+          <div class="field full">
+            <label for="tObs">Observações (opcional)</label>
+            <textarea id="tObs" placeholder="Anotações internas..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modalFooter">
+        <button class="btn ghost" id="cancelarTransacao">Cancelar</button>
+        <button class="btn primary" id="salvarTransacao">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // UTIL
+    // =========================
+    const BRL = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' });
+
+    const months = [
+      { v: 1,  n: 'Janeiro' }, { v: 2,  n: 'Fevereiro' }, { v: 3,  n: 'Março' },
+      { v: 4,  n: 'Abril' },   { v: 5,  n: 'Maio' },     { v: 6,  n: 'Junho' },
+      { v: 7,  n: 'Julho' },   { v: 8,  n: 'Agosto' },   { v: 9,  n: 'Setembro' },
+      { v:10,  n: 'Outubro' }, { v:11,  n: 'Novembro' }, { v:12,  n: 'Dezembro' }
+    ];
+
+    function uid(){ return Math.random().toString(16).slice(2) + Date.now().toString(16); }
+    function toISODate(d){
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth()+1).padStart(2,'0');
+      const dd = String(d.getDate()).padStart(2,'0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    function parseISODate(iso){
+      const [y,m,d] = iso.split('-').map(Number);
+      return new Date(y, m-1, d);
+    }
+    function fmtDateBR(iso){
+      const d = parseISODate(iso);
+      const dd = String(d.getDate()).padStart(2,'0');
+      const mm = String(d.getMonth()+1).padStart(2,'0');
+      const yy = d.getFullYear();
+      return `${dd}/${mm}/${yy}`;
+    }
+    function yearOf(iso){ return parseISODate(iso).getFullYear(); }
+    function monthOf(iso){ return parseISODate(iso).getMonth()+1; }
+    function dayOf(iso){ return parseISODate(iso).getDate(); }
+    function safeNum(x){ const n = Number(x); return Number.isFinite(n) ? n : 0; }
+    function escapeHtml(str){
+      return String(str ?? '')
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'","&#039;");
+    }
+    function normalizeKey(s){
+      return String(s||'')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    // =========================
+    // CORES FIXAS DOS GRÁFICOS
+    // =========================
+    const COLORS = {
+      REV_REAL: getComputedStyle(document.documentElement).getPropertyValue('--rev-real').trim(),
+      REV_PEND: getComputedStyle(document.documentElement).getPropertyValue('--rev-pend').trim(),
+      EXP_REAL: getComputedStyle(document.documentElement).getPropertyValue('--exp-real').trim(),
+      EXP_PEND: getComputedStyle(document.documentElement).getPropertyValue('--exp-pend').trim(),
+      SALDO_REAL: getComputedStyle(document.documentElement).getPropertyValue('--saldo-real').trim(),
+      SALDO_ALL: getComputedStyle(document.documentElement).getPropertyValue('--saldo-all').trim()
+    };
+
+    // =========================
+    // STORAGE
+    // =========================
+    const LS_KEY = 'cfe_v7_cat_sub_dest';
+
+    function defaultData(){
+      // Seed básico com a nova estrutura:
+      const catVendasId = uid();
+      const subCartaoId = uid();
+      const destCartaoCafId = uid();
+      const fluxoBancoId = uid();
+
+      return {
+        categorias: [
+          { id: catVendasId, nome: 'Vendas - Entrada Bancária' }
+        ],
+        subcategorias: [
+          { id: subCartaoId, categoriaId: catVendasId, nome: 'Vendas - Cartão Cafeteria' }
+        ],
+        destinos: [
+          { id: destCartaoCafId, subcategoriaId: subCartaoId, nome: 'Cartão Cafeteria', tipo: 'entrada' }
+        ],
+        fluxos: [
+          { id: fluxoBancoId, nome:'Banco' },
+          { id: uid(), nome:'Caixa' }
+        ],
+        transacoes: [
+          {
+            id: uid(),
+            data: toISODate(new Date()),
+            fluxoId: fluxoBancoId,
+            destinoId: destCartaoCafId,
+            destinoNomeSnapshot: 'Cartão Cafeteria',
+            tipo: 'entrada',
+            status:'realizada',
+            valor:55.00,
+            // modo manual (opcional)
+            manual: {
+              on: false,
+              tipo: null,
+              categoriaNome: null,
+              subcategoriaNome: null,
+              destinoNome: null
+            },
+            obs:''
+          }
+        ]
+      };
+    }
+
+    function loadData(){
+      const raw = localStorage.getItem(LS_KEY);
+      if(!raw){
+        const seed = defaultData();
+        localStorage.setItem(LS_KEY, JSON.stringify(seed));
+        return seed;
+      }
+      try{
+        const parsed = JSON.parse(raw);
+        parsed.categorias ??= [];
+        parsed.subcategorias ??= [];
+        parsed.destinos ??= [];
+        parsed.fluxos ??= [];
+        parsed.transacoes ??= [];
+        return parsed;
+      }catch{
+        const seed = defaultData();
+        localStorage.setItem(LS_KEY, JSON.stringify(seed));
+        return seed;
+      }
+    }
+
+    const state = {
+      data: loadData(),
+      ui: {
+        tab: 'transacoes',
+        editTransacaoId: null,
+        manualMode: false,
+
+        // Banco
+        editCategoriaId: null,
+        editSubcategoriaId: null,
+        editDestinoId: null,
+        editFluxoId: null,
+
+        // Detalhe navegável
+        det: {
+          mode: 'hier', // hier | dest
+          nivel: 1,     // 1..3
+          selA: null,   // seleção do nível (chave)
+          selB: null,
+          filtroTipo: 'todos',
+          filtroStatus: 'todos',
+          busca: ''
+        }
+      }
+    };
+
+    function saveData(){ localStorage.setItem(LS_KEY, JSON.stringify(state.data)); }
+
+    // =========================
+    // ELEMENTOS
+    // =========================
+    const panels = {
+      transacoes: document.getElementById('panel-transacoes'),
+      anual: document.getElementById('panel-anual'),
+      mensal: document.getElementById('panel-mensal'),
+      db: document.getElementById('panel-db'),
+    };
+
+    const tbodyTransacoes = document.getElementById('tbodyTransacoes');
+
+    const filtroAno = document.getElementById('filtroAno');
+    const filtroMes = document.getElementById('filtroMes');
+    const filtroFluxo = document.getElementById('filtroFluxo');
+    const filtroBusca = document.getElementById('filtroBusca');
+    const filtroTipo = document.getElementById('filtroTipo');
+    const filtroStatus = document.getElementById('filtroStatus');
+    const filtroOrdenar = document.getElementById('filtroOrdenar');
+    const btnLimparFiltros = document.getElementById('btnLimparFiltros');
+
+    // anual/mensal
+    const anoAnual = document.getElementById('anoAnual');
+    const anoMensal = document.getElementById('anoMensal');
+    const mesMensal = document.getElementById('mesMensal');
+
+    const labelAnoReceitas = document.getElementById('labelAnoReceitas');
+    const labelAnoDespesas = document.getElementById('labelAnoDespesas');
+    const labelAnoSaldo = document.getElementById('labelAnoSaldo');
+
+    const anualReceitasReal = document.getElementById('anualReceitasReal');
+    const anualDespesasReal = document.getElementById('anualDespesasReal');
+    const anualSaldoReal = document.getElementById('anualSaldoReal');
+
+    const anualReceitasRealChip = document.getElementById('anualReceitasRealChip');
+    const anualReceitasPendChip = document.getElementById('anualReceitasPendChip');
+    const anualDespesasRealChip = document.getElementById('anualDespesasRealChip');
+    const anualDespesasPendChip = document.getElementById('anualDespesasPendChip');
+    const anualSaldoRealChip = document.getElementById('anualSaldoRealChip');
+    const anualSaldoAllChip = document.getElementById('anualSaldoAllChip');
+
+    const mensalReceitasReal = document.getElementById('mensalReceitasReal');
+    const mensalDespesasReal = document.getElementById('mensalDespesasReal');
+    const mensalSaldoReal = document.getElementById('mensalSaldoReal');
+
+    const mensalReceitasRealChip = document.getElementById('mensalReceitasRealChip');
+    const mensalReceitasPendChip = document.getElementById('mensalReceitasPendChip');
+    const mensalDespesasRealChip = document.getElementById('mensalDespesasRealChip');
+    const mensalDespesasPendChip = document.getElementById('mensalDespesasPendChip');
+    const mensalSaldoRealChip = document.getElementById('mensalSaldoRealChip');
+    const mensalSaldoAllChip = document.getElementById('mensalSaldoAllChip');
+
+    const titleAnoEvolucao = document.getElementById('titleAnoEvolucao');
+    const titleAnoSaldoMensal = document.getElementById('titleAnoSaldoMensal');
+    const titleAnoReceitasCat = document.getElementById('titleAnoReceitasCat');
+    const titleAnoDespesasCat = document.getElementById('titleAnoDespesasCat');
+
+    // mensal detalhe
+    const detalheTitulo = document.getElementById('detalheTitulo');
+    const detalheCount = document.getElementById('detalheCount');
+    const detTipoAgrup = document.getElementById('detTipoAgrup');
+    const detFiltroTipo = document.getElementById('detFiltroTipo');
+    const detFiltroStatus = document.getElementById('detFiltroStatus');
+    const detBusca = document.getElementById('detBusca');
+    const detPrev = document.getElementById('detPrev');
+    const detNext = document.getElementById('detNext');
+    const detNivel = document.getElementById('detNivel');
+    const detVoltar = document.getElementById('detVoltar');
+    const detLimpar = document.getElementById('detLimpar');
+    const detColA = document.getElementById('detColA');
+    const detColB = document.getElementById('detColB');
+    const tbodyDetalhe = document.getElementById('tbodyDetalhe');
+
+    // modal transação
+    const btnNovaTransacao = document.getElementById('btnNovaTransacao');
+    const modalTransacao = document.getElementById('modalTransacao');
+    const tituloModalTransacao = document.getElementById('tituloModalTransacao');
+    const fecharModalTransacao = document.getElementById('fecharModalTransacao');
+    const cancelarTransacao = document.getElementById('cancelarTransacao');
+    const salvarTransacao = document.getElementById('salvarTransacao');
+
+    const tData = document.getElementById('tData');
+    const tValor = document.getElementById('tValor');
+    const tFluxo = document.getElementById('tFluxo');
+    const tDestino = document.getElementById('tDestino');
+    const destinosList = document.getElementById('destinosList');
+    const tStatus = document.getElementById('tStatus');
+    const tTipo = document.getElementById('tTipo');
+    const tCategoria = document.getElementById('tCategoria');
+    const tSubcategoria = document.getElementById('tSubcategoria');
+    const btnToggleManual = document.getElementById('btnToggleManual');
+    const manualHint = document.getElementById('manualHint');
+    const tObs = document.getElementById('tObs');
+    const previewText = document.getElementById('previewText');
+
+    // Banco DB inputs
+    const catNome = document.getElementById('catNome');
+    const btnSalvarCategoria = document.getElementById('btnSalvarCategoria');
+    const tbodyCategorias = document.getElementById('tbodyCategorias');
+
+    const subCatCategoriaId = document.getElementById('subCatCategoriaId');
+    const subCatNome = document.getElementById('subCatNome');
+    const btnSalvarSubcategoria = document.getElementById('btnSalvarSubcategoria');
+    const tbodySubcategorias = document.getElementById('tbodySubcategorias');
+
+    const destSubcatId = document.getElementById('destSubcatId');
+    const destTipo = document.getElementById('destTipo');
+    const destNome = document.getElementById('destNome');
+    const btnSalvarDestino = document.getElementById('btnSalvarDestino');
+    const tbodyDestinos = document.getElementById('tbodyDestinos');
+
+    const fluxNome = document.getElementById('fluxNome');
+    const btnSalvarFluxo = document.getElementById('btnSalvarFluxo');
+    const tbodyFluxos = document.getElementById('tbodyFluxos');
+
+    // =========================
+    // HELPERS (DB)
+    // =========================
+    const catById = (id)=> state.data.categorias.find(x=>x.id===id) || null;
+    const subById = (id)=> state.data.subcategorias.find(x=>x.id===id) || null;
+    const destById = (id)=> state.data.destinos.find(x=>x.id===id) || null;
+    const fluxoById = (id)=> state.data.fluxos.find(x=>x.id===id) || null;
+
+    function categoriaOfSub(subId){
+      const s = subById(subId);
+      return s ? catById(s.categoriaId) : null;
+    }
+    function subcategoriaOfDestino(destId){
+      const d = destById(destId);
+      return d ? subById(d.subcategoriaId) : null;
+    }
+    function categoriaOfDestino(destId){
+      const s = subcategoriaOfDestino(destId);
+      return s ? catById(s.categoriaId) : null;
+    }
+
+    // =========================
+    // SELECT HELPERS
+    // =========================
+    function getYearsAvailable(){
+      const years = new Set([new Date().getFullYear()]);
+      state.data.transacoes.forEach(t => years.add(yearOf(t.data)));
+      return Array.from(years).sort((a,b)=>a-b);
+    }
+    function fillYearSelect(selectEl, selected){
+      const years = getYearsAvailable();
+      selectEl.innerHTML = '';
+      years.forEach(y=>{
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = String(y);
+        selectEl.appendChild(opt);
+      });
+      if(selected && years.includes(Number(selected))) selectEl.value = String(selected);
+      else selectEl.value = String(years[years.length-1]);
+    }
+    function fillMonthSelect(selectEl, selected, includeAll=false){
+      selectEl.innerHTML = '';
+      if(includeAll){
+        const opt = document.createElement('option');
+        opt.value = 'todos';
+        opt.textContent = 'Todos';
+        selectEl.appendChild(opt);
+      }
+      months.forEach(m=>{
+        const opt = document.createElement('option');
+        opt.value = String(m.v);
+        opt.textContent = m.n;
+        selectEl.appendChild(opt);
+      });
+      if(selected) selectEl.value = String(selected);
+    }
+
+    function fillFluxosSelect(selectEl, selectedId, includeAll=false){
+      selectEl.innerHTML = '';
+      if(includeAll){
+        const optAll = document.createElement('option');
+        optAll.value = 'todos';
+        optAll.textContent = 'Todos';
+        selectEl.appendChild(optAll);
+      }
+      const list = state.data.fluxos.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
+      list.forEach(f=>{
+        const opt = document.createElement('option');
+        opt.value = f.id;
+        opt.textContent = f.nome;
+        selectEl.appendChild(opt);
+      });
+
+      if(includeAll){
+        if(selectedId && (selectedId==='todos' || state.data.fluxos.some(x=>x.id===selectedId))) selectEl.value = selectedId;
+        else selectEl.value = 'todos';
+      }else{
+        if(selectedId && state.data.fluxos.some(x=>x.id===selectedId)) selectEl.value = selectedId;
+        else selectEl.value = state.data.fluxos[0]?.id || '';
+      }
+    }
+
+    function fillCategoriasSelect(selectEl, selectedId, includeAll=false){
+      selectEl.innerHTML = '';
+      if(includeAll){
+        const optAll = document.createElement('option');
+        optAll.value = 'todos';
+        optAll.textContent = 'Todos';
+        selectEl.appendChild(optAll);
+      }
+      const list = state.data.categorias.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
+      list.forEach(c=>{
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.nome;
+        selectEl.appendChild(opt);
+      });
+      if(includeAll){
+        if(selectedId && (selectedId==='todos' || state.data.categorias.some(x=>x.id===selectedId))) selectEl.value = selectedId;
+        else selectEl.value = 'todos';
+      }else{
+        if(selectedId && state.data.categorias.some(x=>x.id===selectedId)) selectEl.value = selectedId;
+        else selectEl.value = state.data.categorias[0]?.id || '';
+      }
+    }
+
+    function fillSubcategoriasSelect(selectEl, selectedId, categoriaId=null, includeAll=false){
+      selectEl.innerHTML = '';
+      if(includeAll){
+        const optAll = document.createElement('option');
+        optAll.value = 'todos';
+        optAll.textContent = 'Todos';
+        selectEl.appendChild(optAll);
+      }
+      let list = state.data.subcategorias.slice();
+      if(categoriaId) list = list.filter(s=> String(s.categoriaId)===String(categoriaId));
+      list.sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
+      list.forEach(s=>{
+        const c = catById(s.categoriaId);
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = c ? `${c.nome} — ${s.nome}` : s.nome;
+        selectEl.appendChild(opt);
+      });
+
+      if(includeAll){
+        if(selectedId && (selectedId==='todos' || state.data.subcategorias.some(x=>x.id===selectedId))) selectEl.value = selectedId;
+        else selectEl.value = 'todos';
+      }else{
+        if(selectedId && state.data.subcategorias.some(x=>x.id===selectedId)) selectEl.value = selectedId;
+        else selectEl.value = list[0]?.id || '';
+      }
+    }
+
+    // datalist de destinos por nome
+    function fillDestinosDatalist(){
+      destinosList.innerHTML = '';
+      const names = Array.from(new Set(state.data.destinos.map(d=>d.nome).filter(Boolean)));
+      names.sort((a,b)=>a.localeCompare(b));
+      names.forEach(n=>{
+        const opt = document.createElement('option');
+        opt.value = n;
+        destinosList.appendChild(opt);
+      });
+    }
+
+    function destinoMatchesByName(name){
+      const key = normalizeKey(name);
+      return state.data.destinos.filter(d=> normalizeKey(d.nome) === key);
+    }
+
+    // =========================
+    // PLUGIN: VALORES NOS GRÁFICOS
+    // =========================
+    const ValueLabelsPlugin = {
+      id: 'valueLabels',
+      afterDatasetsDraw(chart, args, pluginOptions){
+        const { ctx } = chart;
+        const fmt = pluginOptions?.format || ((v)=> String(v));
+        const minValue = pluginOptions?.minValue ?? 0;
+
+        ctx.save();
+        ctx.font = `650 11px -apple-system, BlinkMacSystemFont, system-ui`;
+        ctx.fillStyle = 'rgba(15,23,42,.85)';
+        ctx.textAlign = 'center';
+
+        chart.data.datasets.forEach((dataset, datasetIndex)=>{
+          const meta = chart.getDatasetMeta(datasetIndex);
+          if(meta.hidden) return;
+
+          meta.data.forEach((el, index)=>{
+            const v = dataset.data?.[index];
+            if(v == null) return;
+            const nv = Number(v);
+            if(!Number.isFinite(nv)) return;
+            if(Math.abs(nv) <= minValue) return;
+
+            const pos = el.tooltipPosition ? el.tooltipPosition() : { x: el.x, y: el.y };
+            let x = pos.x;
+            let y = pos.y - 8;
+
+            if(chart.config.type === 'bar') y = el.y - 8;
+            if(chart.config.type === 'doughnut' || chart.config.type === 'pie'){
+              const p = el.getCenterPoint ? el.getCenterPoint() : pos;
+              x = p.x; y = p.y;
+            }
+
+            const text = fmt(nv);
+            if(!text) return;
+            ctx.fillText(text, x, y);
+          });
+        });
+
+        ctx.restore();
+      }
+    };
+    Chart.register(ValueLabelsPlugin);
+
+    // =========================
+    // TABS
+    // =========================
+    function setTab(name){
+      state.ui.tab = name;
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+      Object.entries(panels).forEach(([k, el]) => el.classList.toggle('active', k === name));
+      if(name === 'transacoes') renderTransacoes();
+      if(name === 'db') renderDB();
+      if(name === 'anual') renderAnual();
+      if(name === 'mensal') renderMensal();
+    }
+    document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
+
+    // =========================
+    // TRANSAÇÕES (preenchimento automático a partir de DestinoId)
+    // =========================
+    function getTransacaoResolved(t){
+      // Se for manual, usa manual; senão usa destinoId
+      if(t.manual?.on){
+        return {
+          destino: t.manual.destinoNome || t.destinoNomeSnapshot || '—',
+          tipo: t.manual.tipo || t.tipo || 'entrada',
+          categoria: t.manual.categoriaNome || '—',
+          subcategoria: t.manual.subcategoriaNome || '—'
+        };
+      }
+      const d = destById(t.destinoId);
+      const s = d ? subById(d.subcategoriaId) : null;
+      const c = s ? catById(s.categoriaId) : null;
+
+      return {
+        destino: d?.nome || t.destinoNomeSnapshot || '—',
+        tipo: d?.tipo || t.tipo || 'entrada',
+        categoria: c?.nome || 'Sem categoria',
+        subcategoria: s?.nome || '—'
+      };
+    }
+
+    function getFilteredTransacoes(){
+      const y = filtroAno.value;
+      const m = filtroMes.value;
+      const fluxo = filtroFluxo.value;
+      const q = (filtroBusca.value || '').trim().toLowerCase();
+      const tipo = filtroTipo.value;
+      const status = filtroStatus.value;
+      const order = filtroOrdenar.value;
+
+      let list = state.data.transacoes.filter(t => {
+        const okYear = (y === 'todos') || String(yearOf(t.data)) === String(y);
+        const okMonth = (m === 'todos') || String(monthOf(t.data)) === String(m);
+        const okFluxo = (fluxo === 'todos') || String(t.fluxoId||'') === String(fluxo);
+        const okStatus = (status === 'todos') || t.status === status;
+
+        const r = getTransacaoResolved(t);
+        const fluxoNome = (fluxoById(t.fluxoId)?.nome || '').toLowerCase();
+
+        const okTipo = (tipo === 'todos') || r.tipo === tipo;
+
+        const okQuery = !q
+          || (r.destino||'').toLowerCase().includes(q)
+          || (r.categoria||'').toLowerCase().includes(q)
+          || (r.subcategoria||'').toLowerCase().includes(q)
+          || fluxoNome.includes(q);
+
+        return okYear && okMonth && okFluxo && okTipo && okStatus && okQuery;
+      });
+
+      list.sort((a,b)=>{
+        if(order === 'data_desc') return a.data < b.data ? 1 : -1;
+        if(order === 'data_asc')  return a.data > b.data ? 1 : -1;
+        if(order === 'valor_desc') return safeNum(b.valor) - safeNum(a.valor);
+        if(order === 'valor_asc')  return safeNum(a.valor) - safeNum(b.valor);
+        return 0;
+      });
+
+      return list;
+    }
+
+    function renderTransacoes(){
+      fillYearSelect(filtroAno, filtroAno.value || new Date().getFullYear());
+      fillMonthSelect(filtroMes, filtroMes.value || 'todos', true);
+      fillFluxosSelect(filtroFluxo, filtroFluxo.value || 'todos', true);
+
+      const list = getFilteredTransacoes();
+      tbodyTransacoes.innerHTML = '';
+
+      if(list.length === 0){
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td colspan="9" style="padding:18px; color:#6b7280;">Nenhuma transação encontrada.</td>`;
+        tbodyTransacoes.appendChild(tr);
+        return;
+      }
+
+      list.forEach(t=>{
+        const r = getTransacaoResolved(t);
+        const fluxoNome = fluxoById(t.fluxoId)?.nome || '—';
+
+        const tipoPill = r.tipo === 'entrada'
+          ? `<span class="pill entry">Entrada</span>`
+          : `<span class="pill exit">Saída</span>`;
+
+        const valClass = r.tipo === 'entrada' ? 'pos' : 'neg';
+        const tr = document.createElement('tr');
+
+        if(r.tipo === 'entrada') tr.classList.add('is-entry'); else tr.classList.add('is-exit');
+        if(t.status === 'pendente') tr.classList.add('is-pending');
+
+        tr.innerHTML = `
+          <td>${fmtDateBR(t.data)}</td>
+          <td>${escapeHtml(fluxoNome)}</td>
+          <td>${escapeHtml(r.destino)}</td>
+          <td>${escapeHtml(r.categoria)}</td>
+          <td>${escapeHtml(r.subcategoria)}</td>
+          <td>${tipoPill}</td>
+          <td>
+            <div class="statusBox">
+              <input type="checkbox" ${t.status === 'realizada' ? 'checked' : ''} data-status="${t.id}" />
+              <span>${t.status === 'realizada' ? 'Realizada' : 'Pendente'}</span>
+            </div>
+          </td>
+          <td class="money ${valClass}">${BRL.format(safeNum(t.valor))}</td>
+          <td>
+            <div style="display:flex; gap:8px;">
+              <button class="btn ghost icon" title="Editar" data-edit="${t.id}">✎</button>
+              <button class="btn danger icon" title="Excluir" data-del="${t.id}">🗑</button>
+            </div>
+          </td>
+        `;
+        tbodyTransacoes.appendChild(tr);
+      });
+
+      tbodyTransacoes.querySelectorAll('[data-edit]').forEach(b=>{
+        b.addEventListener('click', ()=> openModalTransacao(b.dataset.edit));
+      });
+      tbodyTransacoes.querySelectorAll('[data-del]').forEach(b=>{
+        b.addEventListener('click', ()=> deleteTransacao(b.dataset.del));
+      });
+      tbodyTransacoes.querySelectorAll('[data-status]').forEach(cb=>{
+        cb.addEventListener('change', ()=>{
+          const id = cb.dataset.status;
+          const t = state.data.transacoes.find(x=>x.id===id);
+          if(!t) return;
+          t.status = cb.checked ? 'realizada' : 'pendente';
+          saveData();
+          renderAllDashIfOpen();
+          renderTransacoes();
+        });
+      });
+    }
+
+    // =========================
+    // MODAL TRANSAÇÃO
+    // =========================
+    function updatePreview(){
+      const tipo = tTipo.value === 'entrada' ? 'Entrada' : 'Saída';
+      const cat = tCategoria.value || '—';
+      const sub = tSubcategoria.value || '—';
+      previewText.textContent = `${tipo} • ${cat} > ${sub}`;
+    }
+
+    function setManualMode(on){
+      state.ui.manualMode = on;
+      if(on){
+        tTipo.disabled = false;
+        tCategoria.readOnly = false;
+        tSubcategoria.readOnly = false;
+        btnToggleManual.textContent = 'Voltar para automático';
+        manualHint.textContent = '(automático pelo banco desativado)';
+      }else{
+        tTipo.disabled = true;
+        tCategoria.readOnly = true;
+        tSubcategoria.readOnly = true;
+        btnToggleManual.textContent = 'Editar manualmente';
+        manualHint.textContent = '(caso queira forçar diferente do banco)';
+      }
+      updatePreview();
+    }
+
+    function fillFluxoModal(selectedId){
+      fillFluxosSelect(tFluxo, selectedId, false);
+      if(state.data.fluxos.length === 0){
+        tFluxo.innerHTML = `<option value="">Cadastre um Fluxo no Banco de Dados</option>`;
+      }
+    }
+
+    function applyDestinoLookup(){
+      if(state.ui.manualMode) return;
+
+      const destinoNome = (tDestino.value || '').trim();
+      if(!destinoNome){
+        tCategoria.value = '';
+        tSubcategoria.value = '';
+        tTipo.value = 'entrada';
+        updatePreview();
+        return;
+      }
+
+      const matches = destinoMatchesByName(destinoNome);
+      if(matches.length === 0){
+        tCategoria.value = '';
+        tSubcategoria.value = '';
+        tTipo.value = 'entrada';
+        updatePreview();
+        return;
+      }
+
+      let chosen = matches[0];
+      if(matches.length > 1){
+        const options = matches.map((d,i)=>{
+          const s = subById(d.subcategoriaId);
+          const c = s ? catById(s.categoriaId) : null;
+          return `${i+1}) ${d.tipo.toUpperCase()} | ${c?.nome || '—'} > ${s?.nome || '—'}`;
+        }).join('\n');
+
+        const pick = prompt(
+          `Encontrei ${matches.length} destinos com o mesmo nome "${destinoNome}".\nEscolha pelo número:\n\n${options}`,
+          '1'
+        );
+        const idx = Number(pick) - 1;
+        if(Number.isFinite(idx) && idx >= 0 && idx < matches.length) chosen = matches[idx];
+      }
+
+      const s = subById(chosen.subcategoriaId);
+      const c = s ? catById(s.categoriaId) : null;
+
+      tTipo.value = chosen.tipo || 'entrada';
+      tSubcategoria.value = s?.nome || '';
+      tCategoria.value = c?.nome || '';
+      updatePreview();
+    }
+
+    function openModalTransacao(editId=null){
+      state.ui.editTransacaoId = editId;
+      setManualMode(false);
+
+      fillFluxoModal(null);
+      fillDestinosDatalist();
+
+      const today = toISODate(new Date());
+      tData.value = today;
+      tValor.value = '';
+      tDestino.value = '';
+      tStatus.value = 'realizada';
+      tObs.value = '';
+
+      tCategoria.value = '';
+      tSubcategoria.value = '';
+      tTipo.value = 'entrada';
+      updatePreview();
+
+      if(editId){
+        const t = state.data.transacoes.find(x => x.id === editId);
+        if(t){
+          tituloModalTransacao.textContent = 'Editar Transação';
+          tData.value = t.data;
+          tValor.value = String(safeNum(t.valor));
+          fillFluxoModal(t.fluxoId);
+          tStatus.value = t.status || 'realizada';
+          tObs.value = t.obs || '';
+
+          const resolved = getTransacaoResolved(t);
+          tDestino.value = resolved.destino;
+
+          if(t.manual?.on){
+            setManualMode(true);
+            tTipo.value = t.manual.tipo || resolved.tipo || 'entrada';
+            tCategoria.value = t.manual.categoriaNome || resolved.categoria || '';
+            tSubcategoria.value = t.manual.subcategoriaNome || resolved.subcategoria || '';
+          }else{
+            setManualMode(false);
+            // Auto:
+            tTipo.value = resolved.tipo || 'entrada';
+            tCategoria.value = resolved.categoria || '';
+            tSubcategoria.value = resolved.subcategoria || '';
+          }
+          updatePreview();
+        }
+      }else{
+        tituloModalTransacao.textContent = 'Nova Transação';
+        fillFluxoModal(state.data.fluxos[0]?.id || null);
+      }
+
+      modalTransacao.classList.add('open');
+      setTimeout(()=> tDestino.focus(), 50);
+    }
+
+    function closeModalTransacao(){
+      modalTransacao.classList.remove('open');
+      state.ui.editTransacaoId = null;
+      setManualMode(false);
+    }
+
+    function saveTransacao(){
+      if(state.data.destinos.length === 0){
+        alert('Cadastre Destinos no Banco de Dados antes de lançar transações.');
+        setTab('db');
+        closeModalTransacao();
+        return;
+      }
+      if(state.data.fluxos.length === 0){
+        alert('Cadastre um Fluxo no Banco de Dados antes de lançar transações.');
+        setTab('db');
+        closeModalTransacao();
+        return;
+      }
+
+      const destinoNome = (tDestino.value || '').trim();
+      if(!destinoNome){ alert('Informe o Destino.'); return; }
+
+      const fluxoId = tFluxo.value || null;
+      if(!fluxoId){ alert('Selecione um Fluxo.'); return; }
+
+      const valor = safeNum(tValor.value);
+      if(valor <= 0){ alert('Informe um valor maior que zero.'); return; }
+
+      const data = tData.value || toISODate(new Date());
+      const status = tStatus.value;
+
+      // Auto: precisa encontrar um destino
+      let destinoId = null;
+      let tipoFinal = 'entrada';
+      let destinoSnapshot = destinoNome;
+
+      if(!state.ui.manualMode){
+        const matches = destinoMatchesByName(destinoNome);
+        if(matches.length === 0){
+          alert('Não encontrei esse Destino no Banco. Cadastre em: Banco de Dados → Destinos.');
+          setTab('db');
+          return;
+        }
+
+        let chosen = matches[0];
+        if(matches.length > 1){
+          const options = matches.map((d,i)=>{
+            const s = subById(d.subcategoriaId);
+            const c = s ? catById(s.categoriaId) : null;
+            return `${i+1}) ${d.tipo.toUpperCase()} | ${c?.nome || '—'} > ${s?.nome || '—'}`;
+          }).join('\n');
+
+          const pick = prompt(
+            `Encontrei ${matches.length} destinos com o mesmo nome "${destinoNome}".\nEscolha pelo número:\n\n${options}`,
+            '1'
+          );
+          const idx = Number(pick) - 1;
+          if(Number.isFinite(idx) && idx >= 0 && idx < matches.length) chosen = matches[idx];
+        }
+
+        destinoId = chosen.id;
+        tipoFinal = chosen.tipo || 'entrada';
+        destinoSnapshot = chosen.nome || destinoNome;
+      }else{
+        // Manual: destinoId opcional (se existir no banco, vinculamos; senão deixa null)
+        const matches = destinoMatchesByName(destinoNome);
+        destinoId = matches[0]?.id || null;
+        tipoFinal = tTipo.value || 'entrada';
+      }
+
+      const payload = {
+        data, fluxoId, destinoId,
+        destinoNomeSnapshot: destinoSnapshot,
+        tipo: tipoFinal,
+        status, valor,
+        manual: {
+          on: !!state.ui.manualMode,
+          tipo: state.ui.manualMode ? (tTipo.value || 'entrada') : null,
+          categoriaNome: state.ui.manualMode ? (tCategoria.value || '').trim() : null,
+          subcategoriaNome: state.ui.manualMode ? (tSubcategoria.value || '').trim() : null,
+          destinoNome: state.ui.manualMode ? (destinoNome || '').trim() : null
+        },
+        obs: (tObs.value || '').trim()
+      };
+
+      if(state.ui.editTransacaoId){
+        const idx = state.data.transacoes.findIndex(x => x.id === state.ui.editTransacaoId);
+        if(idx >= 0) state.data.transacoes[idx] = { ...state.data.transacoes[idx], ...payload };
+      }else{
+        state.data.transacoes.push({ id: uid(), ...payload });
+      }
+
+      saveData();
+      closeModalTransacao();
+      renderAll();
+    }
+
+    function deleteTransacao(id){
+      const ok = confirm('Excluir esta transação?');
+      if(!ok) return;
+      state.data.transacoes = state.data.transacoes.filter(t => t.id !== id);
+      saveData();
+      renderAll();
+    }
+
+    // =========================
+    // BANCO DE DADOS (CRUD simples inline)
+    // =========================
+    function renderDB(){
+      renderCategorias();
+      renderSubcategorias();
+      renderDestinos();
+      renderFluxos();
+    }
+
+    function renderCategorias(){
+      fillCategoriasSelect(subCatCategoriaId, subCatCategoriaId.value || null, false);
+
+      tbodyCategorias.innerHTML = '';
+      const list = state.data.categorias.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
+      if(list.length === 0){
+        tbodyCategorias.innerHTML = `<tr><td colspan="2" style="padding:18px;color:#6b7280;">Nenhuma categoria cadastrada.</td></tr>`;
+        return;
+      }
+      list.forEach(c=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(c.nome)}</td>
+          <td>
+            <div style="display:flex; gap:8px;">
+              <button class="btn ghost icon" title="Editar" data-edcat="${c.id}">✎</button>
+              <button class="btn danger icon" title="Excluir" data-delcat="${c.id}">🗑</button>
+            </div>
+          </td>
+        `;
+        tbodyCategorias.appendChild(tr);
+      });
+
+      tbodyCategorias.querySelectorAll('[data-edcat]').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const c = catById(b.dataset.edcat);
+          if(!c) return;
+          state.ui.editCategoriaId = c.id;
+          catNome.value = c.nome || '';
+          catNome.focus();
+          btnSalvarCategoria.textContent = 'Salvar (Editar)';
+        });
+      });
+
+      tbodyCategorias.querySelectorAll('[data-delcat]').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const id = b.dataset.delcat;
+          const hasSub = state.data.subcategorias.some(s=>s.categoriaId===id);
+          const msg = hasSub
+            ? 'Essa Categoria tem Subcategorias (e Destinos). Se excluir, tudo vinculado será removido. Continuar?'
+            : 'Excluir esta Categoria?';
+          if(!confirm(msg)) return;
+
+          // remover subcats e destinos ligados
+          const subIds = state.data.subcategorias.filter(s=>s.categoriaId===id).map(s=>s.id);
+          const destIds = state.data.destinos.filter(d=> subIds.includes(d.subcategoriaId)).map(d=>d.id);
+
+          state.data.categorias = state.data.categorias.filter(c=>c.id!==id);
+          state.data.subcategorias = state.data.subcategorias.filter(s=>s.categoriaId!==id);
+          state.data.destinos = state.data.destinos.filter(d=> !subIds.includes(d.subcategoriaId));
+
+          // transações que apontavam para destinos apagados ficam sem destinoId (mas preservam snapshot)
+          state.data.transacoes = state.data.transacoes.map(t => destIds.includes(t.destinoId) ? { ...t, destinoId: null } : t);
+
+          saveData();
+          renderAll();
+        });
+      });
+    }
+
+    function saveCategoria(){
+      const nome = (catNome.value || '').trim();
+      if(!nome){ alert('Informe o nome da Categoria.'); return; }
+
+      const dup = state.data.categorias.find(x=> normalizeKey(x.nome)===normalizeKey(nome) && x.id!==state.ui.editCategoriaId);
+      if(dup){ alert('Já existe uma Categoria com esse nome.'); return; }
+
+      if(state.ui.editCategoriaId){
+        const idx = state.data.categorias.findIndex(x=>x.id===state.ui.editCategoriaId);
+        if(idx>=0) state.data.categorias[idx] = { ...state.data.categorias[idx], nome };
+      }else{
+        state.data.categorias.push({ id: uid(), nome });
+      }
+
+      state.ui.editCategoriaId = null;
+      catNome.value = '';
+      btnSalvarCategoria.textContent = 'Salvar Categoria';
+      saveData();
+      renderAll();
+    }
+
+    function renderSubcategorias(){
+      fillCategoriasSelect(subCatCategoriaId, subCatCategoriaId.value || null, false);
+      fillSubcategoriasSelect(destSubcatId, destSubcatId.value || null, null, false);
+
+      tbodySubcategorias.innerHTML = '';
+      const list = state.data.subcategorias.slice().sort((a,b)=>{
+        const ca = catById(a.categoriaId)?.nome || '';
+        const cb = catById(b.categoriaId)?.nome || '';
+        return ca.localeCompare(cb) || (a.nome||'').localeCompare(b.nome||'');
+      });
+
+      if(list.length === 0){
+        tbodySubcategorias.innerHTML = `<tr><td colspan="3" style="padding:18px;color:#6b7280;">Nenhuma subcategoria cadastrada.</td></tr>`;
+        return;
+      }
+
+      list.forEach(s=>{
+        const c = catById(s.categoriaId);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(c?.nome || '—')}</td>
+          <td>${escapeHtml(s.nome)}</td>
+          <td>
+            <div style="display:flex; gap:8px;">
+              <button class="btn ghost icon" title="Editar" data-edsub="${s.id}">✎</button>
+              <button class="btn danger icon" title="Excluir" data-delsub="${s.id}">🗑</button>
+            </div>
+          </td>
+        `;
+        tbodySubcategorias.appendChild(tr);
+      });
+
+      tbodySubcategorias.querySelectorAll('[data-edsub]').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const s = subById(b.dataset.edsub);
+          if(!s) return;
+          state.ui.editSubcategoriaId = s.id;
+          subCatCategoriaId.value = s.categoriaId;
+          subCatNome.value = s.nome || '';
+          subCatNome.focus();
+          btnSalvarSubcategoria.textContent = 'Salvar (Editar)';
+        });
+      });
+
+      tbodySubcategorias.querySelectorAll('[data-delsub]').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const id = b.dataset.delsub;
+          const hasDest = state.data.destinos.some(d=>d.subcategoriaId===id);
+          const msg = hasDest
+            ? 'Essa Subcategoria tem Destinos. Se excluir, os Destinos serão removidos. Continuar?'
+            : 'Excluir esta Subcategoria?';
+          if(!confirm(msg)) return;
+
+          const destIds = state.data.destinos.filter(d=>d.subcategoriaId===id).map(d=>d.id);
+
+          state.data.subcategorias = state.data.subcategorias.filter(s=>s.id!==id);
+          state.data.destinos = state.data.destinos.filter(d=>d.subcategoriaId!==id);
+
+          state.data.transacoes = state.data.transacoes.map(t => destIds.includes(t.destinoId) ? { ...t, destinoId: null } : t);
+
+          saveData();
+          renderAll();
+        });
+      });
+    }
+
+    function saveSubcategoria(){
+      const categoriaId = subCatCategoriaId.value;
+      const nome = (subCatNome.value || '').trim();
+      if(!categoriaId){ alert('Selecione uma Categoria.'); return; }
+      if(!nome){ alert('Informe o nome da Subcategoria.'); return; }
+
+      const dup = state.data.subcategorias.find(x=>
+        x.categoriaId===categoriaId &&
+        normalizeKey(x.nome)===normalizeKey(nome) &&
+        x.id!==state.ui.editSubcategoriaId
+      );
+      if(dup){ alert('Já existe essa Subcategoria dentro dessa Categoria.'); return; }
+
+      if(state.ui.editSubcategoriaId){
+        const idx = state.data.subcategorias.findIndex(x=>x.id===state.ui.editSubcategoriaId);
+        if(idx>=0) state.data.subcategorias[idx] = { ...state.data.subcategorias[idx], categoriaId, nome };
+      }else{
+        state.data.subcategorias.push({ id: uid(), categoriaId, nome });
+      }
+
+      state.ui.editSubcategoriaId = null;
+      subCatNome.value = '';
+      btnSalvarSubcategoria.textContent = 'Salvar Subcategoria';
+      saveData();
+      renderAll();
+    }
+
+    function renderDestinos(){
+      fillSubcategoriasSelect(destSubcatId, destSubcatId.value || null, null, false);
+      fillDestinosDatalist();
+
+      tbodyDestinos.innerHTML = '';
+      const list = state.data.destinos.slice().sort((a,b)=>{
+        const ca = categoriaOfDestino(a.id)?.nome || '';
+        const cb = categoriaOfDestino(b.id)?.nome || '';
+        const sa = subcategoriaOfDestino(a.id)?.nome || '';
+        const sb = subcategoriaOfDestino(b.id)?.nome || '';
+        return ca.localeCompare(cb) || sa.localeCompare(sb) || (a.nome||'').localeCompare(b.nome||'');
+      });
+
+      if(list.length === 0){
+        tbodyDestinos.innerHTML = `<tr><td colspan="5" style="padding:18px;color:#6b7280;">Nenhum destino cadastrado.</td></tr>`;
+        return;
+      }
+
+      list.forEach(d=>{
+        const s = subById(d.subcategoriaId);
+        const c = s ? catById(s.categoriaId) : null;
+        const tipoPill = d.tipo === 'entrada'
+          ? `<span class="pill entry">Entrada</span>`
+          : `<span class="pill exit">Saída</span>`;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(d.nome)}</td>
+          <td>${escapeHtml(c?.nome || '—')}</td>
+          <td>${escapeHtml(s?.nome || '—')}</td>
+          <td>${tipoPill}</td>
+          <td>
+            <div style="display:flex; gap:8px;">
+              <button class="btn ghost icon" title="Editar" data-eddest="${d.id}">✎</button>
+              <button class="btn danger icon" title="Excluir" data-deldest="${d.id}">🗑</button>
+            </div>
+          </td>
+        `;
+        tbodyDestinos.appendChild(tr);
+      });
+
+      tbodyDestinos.querySelectorAll('[data-eddest]').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const d = destById(b.dataset.eddest);
+          if(!d) return;
+          state.ui.editDestinoId = d.id;
+          destSubcatId.value = d.subcategoriaId;
+          destTipo.value = d.tipo || 'entrada';
+          destNome.value = d.nome || '';
+          destNome.focus();
+          btnSalvarDestino.textContent = 'Salvar (Editar)';
+        });
+      });
+
+      tbodyDestinos.querySelectorAll('[data-deldest]').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const id = b.dataset.deldest;
+          const used = state.data.transacoes.some(t=>t.destinoId===id);
+          const msg = used
+            ? 'Esse Destino está ligado a transações. Se excluir, as transações ficarão sem vínculo (mas continuam salvas). Continuar?'
+            : 'Excluir este Destino?';
+          if(!confirm(msg)) return;
+
+          state.data.destinos = state.data.destinos.filter(d=>d.id!==id);
+          state.data.transacoes = state.data.transacoes.map(t=> t.destinoId===id ? { ...t, destinoId:null } : t);
+
+          saveData();
+          renderAll();
+        });
+      });
+    }
+
+    function saveDestino(){
+      const subcategoriaId = destSubcatId.value;
+      const tipo = destTipo.value;
+      const nome = (destNome.value || '').trim();
+
+      if(!subcategoriaId){ alert('Selecione uma Subcategoria.'); return; }
+      if(!nome){ alert('Informe o nome do Destino.'); return; }
+
+      // permitimos destinos com mesmo nome em subcats diferentes,
+      // mas se for MESMA subcat + mesmo tipo, bloqueia duplicado
+      const dup = state.data.destinos.find(x=>
+        x.subcategoriaId===subcategoriaId &&
+        x.tipo===tipo &&
+        normalizeKey(x.nome)===normalizeKey(nome) &&
+        x.id!==state.ui.editDestinoId
+      );
+      if(dup){
+        alert('Já existe esse Destino nessa Subcategoria para esse Tipo.');
+        return;
+      }
+
+      if(state.ui.editDestinoId){
+        const idx = state.data.destinos.findIndex(x=>x.id===state.ui.editDestinoId);
+        if(idx>=0) state.data.destinos[idx] = { ...state.data.destinos[idx], subcategoriaId, tipo, nome };
+      }else{
+        state.data.destinos.push({ id: uid(), subcategoriaId, tipo, nome });
+      }
+
+      state.ui.editDestinoId = null;
+      destNome.value = '';
+      btnSalvarDestino.textContent = 'Salvar Destino';
+      saveData();
+      renderAll();
+    }
+
+    function renderFluxos(){
+      fillFluxosSelect(tFluxo, tFluxo.value || null, false);
+      fillFluxosSelect(filtroFluxo, filtroFluxo.value || 'todos', true);
+
+      tbodyFluxos.innerHTML = '';
+      const list = state.data.fluxos.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
+      if(list.length === 0){
+        tbodyFluxos.innerHTML = `<tr><td colspan="2" style="padding:18px;color:#6b7280;">Nenhum fluxo cadastrado.</td></tr>`;
+        return;
+      }
+
+      list.forEach(f=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(f.nome)}</td>
+          <td>
+            <div style="display:flex; gap:8px;">
+              <button class="btn ghost icon" title="Editar" data-edflux="${f.id}">✎</button>
+              <button class="btn danger icon" title="Excluir" data-delflux="${f.id}">🗑</button>
+            </div>
+          </td>
+        `;
+        tbodyFluxos.appendChild(tr);
+      });
+
+      tbodyFluxos.querySelectorAll('[data-edflux]').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const f = fluxoById(b.dataset.edflux);
+          if(!f) return;
+          state.ui.editFluxoId = f.id;
+          fluxNome.value = f.nome || '';
+          fluxNome.focus();
+          btnSalvarFluxo.textContent = 'Salvar (Editar)';
+        });
+      });
+
+      tbodyFluxos.querySelectorAll('[data-delflux]').forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const id = b.dataset.delflux;
+          const used = state.data.transacoes.some(t=>t.fluxoId===id);
+          const msg = used
+            ? 'Esse Fluxo está ligado a transações. Se excluir, essas transações ficarão sem Fluxo (mas continuam salvas). Continuar?'
+            : 'Excluir este Fluxo?';
+          if(!confirm(msg)) return;
+
+          state.data.fluxos = state.data.fluxos.filter(f=>f.id!==id);
+          state.data.transacoes = state.data.transacoes.map(t=> t.fluxoId===id ? { ...t, fluxoId:null } : t);
+
+          saveData();
+          renderAll();
+        });
+      });
+    }
+
+    function saveFluxo(){
+      const nome = (fluxNome.value || '').trim();
+      if(!nome){ alert('Informe o nome do Fluxo.'); return; }
+
+      const dup = state.data.fluxos.find(x=> normalizeKey(x.nome)===normalizeKey(nome) && x.id!==state.ui.editFluxoId);
+      if(dup){ alert('Já existe um Fluxo com esse nome.'); return; }
+
+      if(state.ui.editFluxoId){
+        const idx = state.data.fluxos.findIndex(x=>x.id===state.ui.editFluxoId);
+        if(idx>=0) state.data.fluxos[idx] = { ...state.data.fluxos[idx], nome };
+      }else{
+        state.data.fluxos.push({ id: uid(), nome });
+      }
+
+      state.ui.editFluxoId = null;
+      fluxNome.value = '';
+      btnSalvarFluxo.textContent = 'Salvar Fluxo';
+      saveData();
+      renderAll();
+    }
+
+    // =========================
+    // DASHBOARDS
+    // =========================
+    let chartEvolucaoMensal, chartSaldoMensal, chartReceitasCategoria, chartDespesasCategoria;
+    let chartMensalReceitasCat, chartMensalDespesasCat, chartFluxoDiario;
+
+    function destroyChart(c){ if(c && typeof c.destroy === 'function') c.destroy(); }
+
+    function sumByStatus(list){
+      let recReal=0, recPend=0, desReal=0, desPend=0;
+
+      list.forEach(t=>{
+        const v = safeNum(t.valor);
+        const isReal = t.status === 'realizada';
+        const tipo = getTransacaoResolved(t).tipo;
+
+        if(tipo === 'entrada'){
+          if(isReal) recReal += v; else recPend += v;
+        }else{
+          if(isReal) desReal += v; else desPend += v;
+        }
+      });
+
+      const saldoReal = recReal - desReal;
+      const saldoAll = (recReal+recPend) - (desReal+desPend);
+      return { recReal, recPend, desReal, desPend, saldoReal, saldoAll };
+    }
+
+    function groupByMonthStatus(year){
+      const byM = Array.from({length:12}, () => ({
+        recReal:0, recPend:0, desReal:0, desPend:0,
+        saldoReal:0, saldoAll:0, accReal:0, accAll:0
+      }));
+
+      state.data.transacoes
+        .filter(t => yearOf(t.data) === year)
+        .forEach(t=>{
+          const i = monthOf(t.data)-1;
+          const v = safeNum(t.valor);
+          const isReal = t.status === 'realizada';
+          const tipo = getTransacaoResolved(t).tipo;
+
+          if(tipo === 'entrada'){
+            if(isReal) byM[i].recReal += v; else byM[i].recPend += v;
+          }else{
+            if(isReal) byM[i].desReal += v; else byM[i].desPend += v;
+          }
+        });
+
+      let accR=0, accA=0;
+      byM.forEach(m=>{
+        m.saldoReal = m.recReal - m.desReal;
+        m.saldoAll = (m.recReal+m.recPend) - (m.desReal+m.desPend);
+        accR += m.saldoReal;
+        accA += m.saldoAll;
+        m.accReal = accR;
+        m.accAll = accA;
+      });
+
+      return byM;
+    }
+
+    function groupByCategoriaStatus(list, tipoTarget){
+      const mapReal = new Map();
+      const mapPend = new Map();
+
+      list.forEach(t=>{
+        const r = getTransacaoResolved(t);
+        if(r.tipo !== tipoTarget) return;
+
+        const catName = r.categoria || 'Sem categoria';
+        const v = safeNum(t.valor);
+
+        if(t.status === 'realizada') mapReal.set(catName, (mapReal.get(catName)||0) + v);
+        else mapPend.set(catName, (mapPend.get(catName)||0) + v);
+      });
+
+      const labels = Array.from(new Set([...mapReal.keys(), ...mapPend.keys()])).sort((a,b)=>a.localeCompare(b));
+      return {
+        labels,
+        real: labels.map(l=>mapReal.get(l)||0),
+        pend: labels.map(l=>mapPend.get(l)||0)
+      };
+    }
+
+    function renderAnual(){
+      fillYearSelect(anoAnual, anoAnual.value || new Date().getFullYear());
+      const y = Number(anoAnual.value);
+
+      labelAnoReceitas.textContent = y;
+      labelAnoDespesas.textContent = y;
+      labelAnoSaldo.textContent = y;
+
+      titleAnoEvolucao.textContent = y;
+      titleAnoSaldoMensal.textContent = y;
+      titleAnoReceitasCat.textContent = y;
+      titleAnoDespesasCat.textContent = y;
+
+      const yearList = state.data.transacoes.filter(t => yearOf(t.data) === y);
+      const sums = sumByStatus(yearList);
+
+      anualReceitasReal.textContent = BRL.format(sums.recReal);
+      anualDespesasReal.textContent = BRL.format(sums.desReal);
+      anualSaldoReal.textContent = BRL.format(sums.saldoReal);
+
+      anualReceitasRealChip.textContent = BRL.format(sums.recReal);
+      anualReceitasPendChip.textContent = BRL.format(sums.recPend);
+      anualDespesasRealChip.textContent = BRL.format(sums.desReal);
+      anualDespesasPendChip.textContent = BRL.format(sums.desPend);
+      anualSaldoRealChip.textContent = BRL.format(sums.saldoReal);
+      anualSaldoAllChip.textContent = BRL.format(sums.saldoAll);
+
+      destroyChart(chartEvolucaoMensal);
+      destroyChart(chartSaldoMensal);
+      destroyChart(chartReceitasCategoria);
+      destroyChart(chartDespesasCategoria);
+
+      const byM = groupByMonthStatus(y);
+      const labels = months.map(m=>m.n.slice(0,3));
+
+      chartEvolucaoMensal = new Chart(document.getElementById('chartEvolucaoMensal'),{
+        type:'bar',
+        data:{
+          labels,
+          datasets:[
+            { label:'Despesas (Realizadas)', data: byM.map(x=>x.desReal), stack:'d', backgroundColor: COLORS.EXP_REAL },
+            { label:'Despesas (Pendentes)', data: byM.map(x=>x.desPend), stack:'d', backgroundColor: COLORS.EXP_PEND },
+            { label:'Receitas (Realizadas)', data: byM.map(x=>x.recReal), stack:'r', backgroundColor: COLORS.REV_REAL },
+            { label:'Receitas (Pendentes)', data: byM.map(x=>x.recPend), stack:'r', backgroundColor: COLORS.REV_PEND }
+          ]
+        },
+        options:{
+          responsive:true,
+          plugins:{
+            legend:{ position:'bottom' },
+            valueLabels:{ format:(v)=> BRL.format(v), minValue: 0 }
+          },
+          scales:{ y:{ ticks:{ callback:(v)=> BRL.format(v) } } }
+        }
+      });
+
+      chartSaldoMensal = new Chart(document.getElementById('chartSaldoMensal'),{
+        type:'line',
+        data:{
+          labels,
+          datasets:[
+            { label:'Saldo Realizado (Acumulado)', data: byM.map(x=>x.accReal), tension:.35, borderColor: COLORS.SALDO_REAL, pointBackgroundColor: COLORS.SALDO_REAL },
+            { label:'Saldo (Real+Pend) (Acumulado)', data: byM.map(x=>x.accAll), tension:.35, borderColor: COLORS.SALDO_ALL, pointBackgroundColor: COLORS.SALDO_ALL }
+          ]
+        },
+        options:{
+          responsive:true,
+          plugins:{
+            legend:{ position:'bottom' },
+            valueLabels:{ format:(v)=> BRL.format(v), minValue: 0 }
+          },
+          scales:{ y:{ ticks:{ callback:(v)=> BRL.format(v) } } }
+        }
+      });
+
+      const recCat = groupByCategoriaStatus(yearList, 'entrada');
+      const desCat = groupByCategoriaStatus(yearList, 'saida');
+
+      chartReceitasCategoria = new Chart(document.getElementById('chartReceitasCategoria'),{
+        type:'bar',
+        data:{ labels: recCat.labels, datasets:[
+          { label:'Realizadas', data: recCat.real, backgroundColor: COLORS.REV_REAL },
+          { label:'Pendentes', data: recCat.pend, backgroundColor: COLORS.REV_PEND }
+        ]},
+        options:{
+          responsive:true,
+          plugins:{
+            legend:{ position:'bottom' },
+            valueLabels:{ format:(v)=> BRL.format(v), minValue: 0 }
+          },
+          scales:{ y:{ ticks:{ callback:(v)=> BRL.format(v) } } }
+        }
+      });
+
+      chartDespesasCategoria = new Chart(document.getElementById('chartDespesasCategoria'),{
+        type:'bar',
+        data:{ labels: desCat.labels, datasets:[
+          { label:'Realizadas', data: desCat.real, backgroundColor: COLORS.EXP_REAL },
+          { label:'Pendentes', data: desCat.pend, backgroundColor: COLORS.EXP_PEND }
+        ]},
+        options:{
+          responsive:true,
+          plugins:{
+            legend:{ position:'bottom' },
+            valueLabels:{ format:(v)=> BRL.format(v), minValue: 0 }
+          },
+          scales:{ y:{ ticks:{ callback:(v)=> BRL.format(v) } } }
+        }
+      });
+    }
+
+    function renderMensal(){
+      fillYearSelect(anoMensal, anoMensal.value || new Date().getFullYear());
+      fillMonthSelect(mesMensal, mesMensal.value || (new Date().getMonth()+1), false);
+
+      const y = Number(anoMensal.value);
+      const m = Number(mesMensal.value);
+
+      const monthName = months.find(x=>x.v===m)?.n || String(m);
+      detalheTitulo.textContent = `${monthName}/${y}`;
+
+      const list = state.data.transacoes.filter(t => yearOf(t.data)===y && monthOf(t.data)===m);
+      const sums = sumByStatus(list);
+
+      mensalReceitasReal.textContent = BRL.format(sums.recReal);
+      mensalDespesasReal.textContent = BRL.format(sums.desReal);
+      mensalSaldoReal.textContent = BRL.format(sums.saldoReal);
+
+      mensalReceitasRealChip.textContent = BRL.format(sums.recReal);
+      mensalReceitasPendChip.textContent = BRL.format(sums.recPend);
+      mensalDespesasRealChip.textContent = BRL.format(sums.desReal);
+      mensalDespesasPendChip.textContent = BRL.format(sums.desPend);
+      mensalSaldoRealChip.textContent = BRL.format(sums.saldoReal);
+      mensalSaldoAllChip.textContent = BRL.format(sums.saldoAll);
+
+      destroyChart(chartMensalReceitasCat);
+      destroyChart(chartMensalDespesasCat);
+      destroyChart(chartFluxoDiario);
+
+      const recCat = groupByCategoriaStatus(list, 'entrada');
+      const desCat = groupByCategoriaStatus(list, 'saida');
+
+      chartMensalReceitasCat = new Chart(document.getElementById('chartMensalReceitasCat'),{
+        type:'doughnut',
+        data:{
+          labels: recCat.labels,
+          datasets:[
+            { label:'Realizadas', data: recCat.real, backgroundColor: recCat.labels.map(()=>COLORS.REV_REAL) },
+            { label:'Pendentes', data: recCat.pend, backgroundColor: recCat.labels.map(()=>COLORS.REV_PEND) }
+          ]
+        },
+        options:{
+          responsive:true,
+          plugins:{
+            legend:{ position:'left' },
+            valueLabels:{ format:(v)=> (v>0? BRL.format(v): ''), minValue: 0 }
+          }
+        }
+      });
+
+      chartMensalDespesasCat = new Chart(document.getElementById('chartMensalDespesasCat'),{
+        type:'doughnut',
+        data:{
+          labels: desCat.labels,
+          datasets:[
+            { label:'Realizadas', data: desCat.real, backgroundColor: desCat.labels.map(()=>COLORS.EXP_REAL) },
+            { label:'Pendentes', data: desCat.pend, backgroundColor: desCat.labels.map(()=>COLORS.EXP_PEND) }
+          ]
+        },
+        options:{
+          responsive:true,
+          plugins:{
+            legend:{ position:'left' },
+            valueLabels:{ format:(v)=> (v>0? BRL.format(v): ''), minValue: 0 }
+          }
+        }
+      });
+
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const labelsDays = Array.from({length: daysInMonth}, (_,i)=> String(i+1).padStart(2,'0'));
+
+      const recRealDay = Array.from({length: daysInMonth}, ()=>0);
+      const recPendDay = Array.from({length: daysInMonth}, ()=>0);
+      const desRealDay = Array.from({length: daysInMonth}, ()=>0);
+      const desPendDay = Array.from({length: daysInMonth}, ()=>0);
+
+      list.forEach(t=>{
+        const d = dayOf(t.data) - 1;
+        const v = safeNum(t.valor);
+        const isReal = t.status === 'realizada';
+        const tipo = getTransacaoResolved(t).tipo;
+
+        if(tipo==='entrada'){
+          if(isReal) recRealDay[d]+=v; else recPendDay[d]+=v;
+        }else{
+          if(isReal) desRealDay[d]+=v; else desPendDay[d]+=v;
+        }
+      });
+
+      chartFluxoDiario = new Chart(document.getElementById('chartFluxoDiario'),{
+        type:'bar',
+        data:{
+          labels: labelsDays,
+          datasets:[
+            { label:'Despesas (Realizadas)', data: desRealDay, stack:'d', backgroundColor: COLORS.EXP_REAL },
+            { label:'Despesas (Pendentes)', data: desPendDay, stack:'d', backgroundColor: COLORS.EXP_PEND },
+            { label:'Receitas (Realizadas)', data: recRealDay, stack:'r', backgroundColor: COLORS.REV_REAL },
+            { label:'Receitas (Pendentes)', data: recPendDay, stack:'r', backgroundColor: COLORS.REV_PEND }
+          ]
+        },
+        options:{
+          responsive:true,
+          plugins:{
+            legend:{ position:'bottom' },
+            valueLabels:{ format:(v)=> (v>0? BRL.format(v): ''), minValue: 0 }
+          },
+          scales:{ y:{ ticks:{ callback:(v)=> BRL.format(v) } } }
+        }
+      });
+
+      // detalhe navegável
+      renderDetalheNavegavel(list);
+    }
+
+    // =========================
+    // DETALHAMENTO NAVEGÁVEL (Categoria/Sub/Destino) + (Destino/Cat/Sub)
+    // =========================
+    function rowResolvedFromTransacao(t){
+      const r = getTransacaoResolved(t);
+      return {
+        destino: r.destino || '—',
+        categoria: r.categoria || '—',
+        subcategoria: r.subcategoria || '—',
+        tipo: r.tipo || 'entrada',
+        status: t.status || 'realizada',
+        valor: safeNum(t.valor)
+      };
+    }
+
+    function applyDetFilters(rows){
+      const s = state.ui.det;
+      const q = (s.busca || '').trim().toLowerCase();
+      return rows.filter(r=>{
+        if(s.filtroTipo !== 'todos' && r.tipo !== s.filtroTipo) return false;
+        if(s.filtroStatus !== 'todos' && r.status !== s.filtroStatus) return false;
+        if(q){
+          const blob = `${r.destino} ${r.categoria} ${r.subcategoria}`.toLowerCase();
+          if(!blob.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function groupSum(rows, keyA, keyB){
+      const map = new Map();
+      rows.forEach(r=>{
+        const k = `${r[keyA]}|||${r[keyB] || '—'}|||${r.tipo}|||${r.status}`;
+        const prev = map.get(k) || { a: r[keyA], b: r[keyB] || '—', tipo: r.tipo, status: r.status, valor: 0 };
+        prev.valor += r.valor;
+        map.set(k, prev);
+      });
+      return Array.from(map.values()).sort((x,y)=> y.valor - x.valor);
+    }
+
+    function renderDetalheNavegavel(list){
+      const base = list.map(rowResolvedFromTransacao);
+      const filtered = applyDetFilters(base);
+      detalheCount.textContent = String(filtered.length);
+
+      detTipoAgrup.value = state.ui.det.mode;
+      detFiltroTipo.value = state.ui.det.filtroTipo;
+      detFiltroStatus.value = state.ui.det.filtroStatus;
+      detBusca.value = state.ui.det.busca || '';
+      detNivel.textContent = String(state.ui.det.nivel);
+
+      // Colunas por modo
+      if(state.ui.det.mode === 'hier'){
+        if(state.ui.det.nivel === 1){ detColA.textContent = 'Categoria'; detColB.textContent = '—'; }
+        if(state.ui.det.nivel === 2){ detColA.textContent = 'Categoria'; detColB.textContent = 'Subcategoria'; }
+        if(state.ui.det.nivel === 3){ detColA.textContent = 'Destino'; detColB.textContent = 'Categoria > Subcategoria'; }
+      }else{
+        if(state.ui.det.nivel === 1){ detColA.textContent = 'Destino'; detColB.textContent = '—'; }
+        if(state.ui.det.nivel === 2){ detColA.textContent = 'Destino'; detColB.textContent = 'Categoria'; }
+        if(state.ui.det.nivel === 3){ detColA.textContent = 'Destino'; detColB.textContent = 'Categoria > Subcategoria'; }
+      }
+
+      // Aplica seleção (selA/selB) conforme nível anterior
+      let scoped = filtered.slice();
+      const s = state.ui.det;
+
+      if(s.mode === 'hier'){
+        if(s.nivel >= 2 && s.selA){ scoped = scoped.filter(r=> r.categoria === s.selA); }
+        if(s.nivel >= 3 && s.selB){ scoped = scoped.filter(r=> r.subcategoria === s.selB); }
+      }else{
+        if(s.nivel >= 2 && s.selA){ scoped = scoped.filter(r=> r.destino === s.selA); }
+        if(s.nivel >= 3 && s.selB){ scoped = scoped.filter(r=> r.categoria === s.selB); }
+      }
+
+      // Agrupa por nível
+      let grouped = [];
+      if(s.mode === 'hier'){
+        if(s.nivel === 1){
+          grouped = groupSum(scoped, 'categoria', null);
+        }else if(s.nivel === 2){
+          grouped = groupSum(scoped, 'categoria', 'subcategoria');
+        }else{
+          grouped = groupSum(scoped, 'destino', 'categoria');
+          grouped = grouped.map(g=> ({ ...g, b: `${s.selA || '—'} > ${s.selB || '—'}` }));
+        }
+      }else{
+        if(s.nivel === 1){
+          grouped = groupSum(scoped, 'destino', null);
+        }else if(s.nivel === 2){
+          grouped = groupSum(scoped, 'destino', 'categoria');
+        }else{
+          grouped = groupSum(scoped, 'destino', 'categoria');
+          grouped = grouped.map(g=> ({ ...g, b: `${g.b} > ${scoped.find(x=>x.destino===g.a && x.categoria===g.b)?.subcategoria || '—'}` }));
+        }
+      }
+
+      tbodyDetalhe.innerHTML = '';
+      if(grouped.length === 0){
+        tbodyDetalhe.innerHTML = `<tr><td colspan="6" style="padding:18px;color:#6b7280;">Nenhum dado com esses filtros/seleções.</td></tr>`;
+        return;
+      }
+
+      grouped.forEach(r=>{
+        const tipoPill = r.tipo === 'entrada'
+          ? `<span class="pill entry">Entrada</span>`
+          : `<span class="pill exit">Saída</span>`;
+        const valClass = r.tipo === 'entrada' ? 'pos' : 'neg';
+        const statusTxt = r.status === 'realizada' ? 'Realizada' : 'Pendente';
+
+        const tr = document.createElement('tr');
+        if(r.status === 'pendente') tr.classList.add('is-pending');
+        if(r.tipo === 'entrada') tr.classList.add('is-entry'); else tr.classList.add('is-exit');
+
+        const canOpen = (s.nivel === 1) || (s.nivel === 2);
+
+        tr.innerHTML = `
+          <td>${escapeHtml(r.a)}</td>
+          <td>${escapeHtml(r.b || '—')}</td>
+          <td>${tipoPill}</td>
+          <td>${statusTxt}</td>
+          <td class="money ${valClass}">${BRL.format(r.valor)}</td>
+          <td>
+            ${canOpen ? `<button class="btn ghost small" data-open="${escapeHtml(r.a)}|||${escapeHtml(r.b||'')}" title="Abrir grupo">Abrir</button>` : `<span style="color:#6b7280;font-weight:600;">—</span>`}
+          </td>
+        `;
+        tbodyDetalhe.appendChild(tr);
+      });
+
+      tbodyDetalhe.querySelectorAll('[data-open]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const [a,b] = btn.dataset.open.split('|||');
+          if(state.ui.det.mode === 'hier'){
+            if(state.ui.det.nivel === 1){
+              state.ui.det.selA = a;
+              state.ui.det.selB = null;
+              state.ui.det.nivel = 2;
+            }else if(state.ui.det.nivel === 2){
+              state.ui.det.selA = a;
+              state.ui.det.selB = b;
+              state.ui.det.nivel = 3;
+            }
+          }else{
+            if(state.ui.det.nivel === 1){
+              state.ui.det.selA = a;
+              state.ui.det.selB = null;
+              state.ui.det.nivel = 2;
+            }else if(state.ui.det.nivel === 2){
+              state.ui.det.selA = a;
+              state.ui.det.selB = b;
+              state.ui.det.nivel = 3;
+            }
+          }
+          renderMensal();
+        });
+      });
+    }
+
+    // =========================
+    // RENDER ALL
+    // =========================
+    function renderAllDashIfOpen(){
+      if(state.ui.tab === 'anual') renderAnual();
+      if(state.ui.tab === 'mensal') renderMensal();
+    }
+    function renderAll(){
+      renderTransacoes();
+      renderDB();
+      renderAllDashIfOpen();
+      fillDestinosDatalist();
+      updatePreview();
+    }
+
+    // =========================
+    // EVENTS
+    // =========================
+    btnNovaTransacao.addEventListener('click', ()=> openModalTransacao());
+    fecharModalTransacao.addEventListener('click', closeModalTransacao);
+    cancelarTransacao.addEventListener('click', closeModalTransacao);
+    salvarTransacao.addEventListener('click', saveTransacao);
+    modalTransacao.addEventListener('click', (e)=>{ if(e.target === modalTransacao) closeModalTransacao(); });
+
+    btnToggleManual.addEventListener('click', ()=>{
+      setManualMode(!state.ui.manualMode);
+      if(!state.ui.manualMode) applyDestinoLookup();
+    });
+
+    tDestino.addEventListener('input', applyDestinoLookup);
+    tDestino.addEventListener('change', applyDestinoLookup);
+    [tTipo, tCategoria, tSubcategoria].forEach(el=>{
+      el.addEventListener('input', updatePreview);
+      el.addEventListener('change', updatePreview);
+    });
+
+    [filtroAno, filtroMes, filtroFluxo, filtroBusca, filtroTipo, filtroStatus, filtroOrdenar].forEach(el=>{
+      el.addEventListener('input', renderTransacoes);
+      el.addEventListener('change', renderTransacoes);
+    });
+
+    btnLimparFiltros.addEventListener('click', ()=>{
+      filtroBusca.value = '';
+      filtroTipo.value = 'todos';
+      filtroStatus.value = 'todos';
+      filtroOrdenar.value = 'data_desc';
+      fillMonthSelect(filtroMes, 'todos', true);
+      fillYearSelect(filtroAno, new Date().getFullYear());
+      fillFluxosSelect(filtroFluxo, 'todos', true);
+      renderTransacoes();
+    });
+
+    anoAnual.addEventListener('change', renderAnual);
+    anoMensal.addEventListener('change', renderMensal);
+    mesMensal.addEventListener('change', renderMensal);
+
+    // detalhe mensal controls
+    detTipoAgrup.addEventListener('change', ()=>{
+      state.ui.det.mode = detTipoAgrup.value;
+      state.ui.det.nivel = 1;
+      state.ui.det.selA = null;
+      state.ui.det.selB = null;
+      renderMensal();
+    });
+
+    detFiltroTipo.addEventListener('change', ()=>{
+      state.ui.det.filtroTipo = detFiltroTipo.value;
+      renderMensal();
+    });
+    detFiltroStatus.addEventListener('change', ()=>{
+      state.ui.det.filtroStatus = detFiltroStatus.value;
+      renderMensal();
+    });
+    detBusca.addEventListener('input', ()=>{
+      state.ui.det.busca = detBusca.value;
+      renderMensal();
+    });
+
+    detPrev.addEventListener('click', ()=>{
+      state.ui.det.nivel = Math.max(1, state.ui.det.nivel - 1);
+      if(state.ui.det.nivel < 3) state.ui.det.selB = null;
+      if(state.ui.det.nivel < 2) state.ui.det.selA = null;
+      renderMensal();
+    });
+    detNext.addEventListener('click', ()=>{
+      state.ui.det.nivel = Math.min(3, state.ui.det.nivel + 1);
+      renderMensal();
+    });
+    detVoltar.addEventListener('click', ()=>{
+      if(state.ui.det.nivel === 3){
+        state.ui.det.nivel = 2;
+        state.ui.det.selB = null;
+      }else if(state.ui.det.nivel === 2){
+        state.ui.det.nivel = 1;
+        state.ui.det.selA = null;
+      }
+      renderMensal();
+    });
+    detLimpar.addEventListener('click', ()=>{
+      state.ui.det = {
+        mode: state.ui.det.mode,
+        nivel: 1,
+        selA: null,
+        selB: null,
+        filtroTipo: 'todos',
+        filtroStatus: 'todos',
+        busca: ''
+      };
+      renderMensal();
+    });
+
+    // DB save buttons
+    btnSalvarCategoria.addEventListener('click', saveCategoria);
+    btnSalvarSubcategoria.addEventListener('click', saveSubcategoria);
+    btnSalvarDestino.addEventListener('click', saveDestino);
+    btnSalvarFluxo.addEventListener('click', saveFluxo);
+
+    // =========================
+    // INIT
+    // =========================
+    function init(){
+      fillYearSelect(filtroAno, new Date().getFullYear());
+      fillMonthSelect(filtroMes, 'todos', true);
+      fillFluxosSelect(filtroFluxo, 'todos', true);
+
+      fillYearSelect(anoAnual, new Date().getFullYear());
+      fillYearSelect(anoMensal, new Date().getFullYear());
+      fillMonthSelect(mesMensal, new Date().getMonth()+1, false);
+
+      fillFluxoModal(state.data.fluxos[0]?.id || null);
+      fillDestinosDatalist();
+
+      renderAll();
+      updatePreview();
+    }
+    init();
+  </script>
+</body>
+</html>
